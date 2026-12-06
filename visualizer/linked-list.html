@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>연결 리스트 시각화</title>
+<link rel="stylesheet" href="assets/viz.css">
+</head>
+<body>
+<header class="top"></header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <div class="layout">
+    <section class="card">
+      <div class="toolbar" id="listTools">
+        <label>값</label><input type="text" id="value" value="cherry" style="min-width:110px">
+        <label>위치 p (0부터)</label><input type="number" id="position" value="1" min="0">
+        <button id="insertFront">insert_front</button>
+        <button id="insertAfter">insert_after(p)</button>
+        <button id="deleteFront">delete_front</button>
+        <button id="deleteAfter">delete_after(p)</button>
+        <button id="search">search(값)</button>
+        <button id="reset">처음 상태로</button>
+      </div>
+      <div class="toolbar" id="josephusTools" style="display:none">
+        <label>사람 수 N</label><input type="number" id="people" value="7" min="1" max="12">
+        <label>K</label><input type="number" id="step" value="3" min="1" max="9">
+        <button class="primary" id="josephus">요세푸스 시작</button>
+      </div>
+      <svg class="stage" id="stage" viewBox="0 0 900 440"></svg>
+      <div id="controls"></div>
+      <div class="status" id="status"></div>
+      <div class="legend">
+        <span><i style="background:var(--accent)"></i>현재 참조하는 노드</span>
+        <span><i style="background:var(--done-bg);border:1px solid var(--done)"></i>새 노드 / 찾은 노드</span>
+        <span><i style="background:var(--swap-bg);border:1px solid var(--swap)"></i>삭제될 노드</span>
+        <span><i style="background:var(--accent)"></i>파란 화살표: 방금 바뀐 연결</span>
+      </div>
+    </section>
+    <aside>
+      <div class="card">
+        <h2>파이썬 코드 (교재 프로그램 2-1, 2-2)</h2>
+        <pre class="code" id="code"></pre>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h2>핵심</h2>
+        <p class="note" style="margin:0" id="note"></p>
+      </div>
+    </aside>
+  </div>
+</main>
+<footer></footer>
+<script src="assets/viz.js"></script>
+<script>
+pageFrame('연결 리스트', 'Part 2 연결 리스트');
+const CODE = {
+  insertFront: ['def insert_front(self, item):', '    self.head = Node(item, self.head)', '    self.count += 1'],
+  insertAfter: ['def insert_after(self, item, prev_node):', '    new_node = Node(item, None)', '    new_node.next = prev_node.next   # 1) 새 노드가 다음 노드를', '    prev_node.next = new_node        # 2) 앞 노드가 새 노드를', '    self.count += 1'],
+  deleteFront: ['def delete_front(self):', '    removed = self.head', '    self.head = removed.next', '    self.count -= 1', '    return removed.item'],
+  deleteAfter: ['def delete_after(self, prev_node):', '    removed = prev_node.next', '    prev_node.next = removed.next    # removed 를 건너뛴다', '    self.count -= 1', '    return removed.item'],
+  search: ['def search(self, target):', '    current, position = self.head, 0', '    while current is not None:', '        if current.item == target: return position', '        current = current.next', '        position += 1', '    return None'],
+  josephus: ['prev = tail                      # 원의 마지막 노드', 'while 남은 사람이 있으면:', '    for _ in range(step - 1):', '        prev = prev.next             # step-1 명을 건너뛴다', '    removed = prev.next', '    order.append(removed.number)', '    prev.next = removed.next         # 원에서 제거'],
+};
+let mode = 'single';
+let items = [];       // [{id, label}]
+let nextId = 0;
+let steps = [];
+const stage = document.getElementById('stage');
+const player = new Player({ controls: document.getElementById('controls'), code: document.getElementById('code'), status: document.getElementById('status'), codeLines: CODE.insertFront, render });
+const BOX_W = 92, BOX_H = 40;
+
+function render(state) {
+  S.clear(stage);
+  if (!state.chain) return;
+  const where = {};
+  const count = state.chain.length;
+  if (state.circle) {
+    const radius = 150;
+    state.chain.forEach((id, index) => {
+      const angle = -Math.PI / 2 + 2 * Math.PI * index / Math.max(count, 1);
+      where[id] = [450 + radius * 1.6 * Math.cos(angle) - BOX_W / 2, 210 + radius * Math.sin(angle) - BOX_H / 2];
+    });
+  } else {
+    const gap = Math.min(130, 820 / Math.max(count, 1));
+    state.chain.forEach((id, index) => { where[id] = [40 + index * gap, 170]; });
+  }
+  if (state.floating) where[state.floating.id] = [40 + (state.floating.near + 0.5) * Math.min(130, 820 / Math.max(count, 1)), 300];
+  for (const [from, to, cls] of state.links) {
+    if (where[from] === undefined) continue;
+    const [fx, fy] = where[from];
+    const sx = fx + BOX_W - 12, sy = fy + BOX_H / 2;
+    if (to === null) {
+      if (!state.circle) S.text(stage, sx + 26, sy + 4, 'None', 'caption');
+      S.line(stage, sx, sy, sx + 14, sy, 'edge', 0);
+      continue;
+    }
+    const [tx, ty] = where[to];
+    const arrow = cls === 'on' ? 'arrow-on' : cls === 'bad' ? 'arrow-bad' : 'arrow';
+    if (state.circle || Math.abs(ty - fy) > 5 || tx < fx) {
+      // 대상 상자의 테두리에서 화살표가 끝나도록 교점을 계산한다
+      const cx = tx + BOX_W / 2, cy = ty + BOX_H / 2;
+      const dx = cx - sx, dy = cy - sy;
+      const t = Math.min((BOX_W / 2 + 3) / Math.max(Math.abs(dx), 1e-6), (BOX_H / 2 + 3) / Math.max(Math.abs(dy), 1e-6));
+      S.line(stage, sx, sy, cx - dx * t, cy - dy * t, 'edge ' + (cls || ''), 0, arrow);
+    } else S.line(stage, sx, sy, tx, ty + BOX_H / 2, 'edge ' + (cls || ''), 0, arrow);
+  }
+  const labels = {};
+  for (const item of state.items) labels[item.id] = item.label;
+  for (const id of Object.keys(where)) {
+    const [x, y] = where[id];
+    const cls = (state.marks && state.marks[id]) || '';
+    S.box(stage, x, y, BOX_W - 24, BOX_H, labels[id], cls);
+    S.box(stage, x + BOX_W - 24, y, 24, BOX_H, '', cls);
+    S.el('circle', { cx: x + BOX_W - 12, cy: y + BOX_H / 2, r: 3, fill: '#1e293b' }, stage);
+  }
+  const pointerRows = {};
+  for (const [name, id] of Object.entries(state.pointers || {})) {
+    if (id === null || where[id] === undefined) continue;
+    const [x, y] = where[id];
+    const row = pointerRows[id] = (pointerRows[id] || 0) + 1;
+    S.text(stage, x + (BOX_W - 24) / 2, y - 12 - (row - 1) * 16, name, 'pointer');
+  }
+  if (state.output) S.text(stage, 450, 425, '제거 순서: ' + state.output.join(' '), 'caption', { style: 'font-size:15px;fill:#1e293b' });
+}
+
+function record(msg, line, opts = {}) {
+  const chain = opts.chain || items.map((item) => item.id);
+  const links = opts.links || chain.map((id, index) => [id, index + 1 < chain.length ? chain[index + 1] : (opts.circle ? chain[0] : null), '']);
+  steps.push({ state: { chain, items: snap(opts.items || items), links, floating: opts.floating || null, marks: opts.marks || {},
+    pointers: Object.assign({ head: opts.circle ? null : (chain[0] ?? null) }, opts.pointers || {}), circle: !!opts.circle, output: opts.output || null }, line, msg });
+}
+function begin(code) { steps = []; player.setCode(CODE[code]); }
+function finish() { player.load(steps); }
+const position = () => Math.max(0, Math.trunc(Number(document.getElementById('position').value)) || 0);
+const value = () => document.getElementById('value').value.trim() || 'x';
+
+function insertFront() {
+  begin('insertFront');
+  const node = { id: nextId++, label: value() };
+  const oldChain = items.map((item) => item.id);
+  record(`새 노드 ${node.label} 를 만들고, 그 next 가 지금의 head 를 가리키게 한다.`, 1, {
+    items: [...items, node], floating: { id: node.id, near: -0.5 },
+    links: [...oldChain.map((id, index) => [id, oldChain[index + 1] ?? null, '']), [node.id, oldChain[0] ?? null, 'on']], marks: { [node.id]: 'is-done' } });
+  items.unshift(node);
+  record('head 가 새 노드를 가리킨다. 맨 앞 삽입은 노드 수와 상관없이 O(1)이다.', [1, 2], { marks: { [node.id]: 'is-done' } });
+  finish();
+}
+function insertAfter() {
+  const index = position();
+  if (index >= items.length) { begin('insertAfter'); record(`위치 ${index} 에 노드가 없다.`, -1); finish(); return; }
+  begin('insertAfter');
+  const prev = items[index];
+  const node = { id: nextId++, label: value() };
+  const chain = items.map((item) => item.id);
+  const base = chain.map((id, i) => [id, chain[i + 1] ?? null, '']);
+  record(`prev_node = ${index}번 노드 (${prev.label})`, 0, { marks: { [prev.id]: 'is-current' }, pointers: { prev_node: prev.id } });
+  record(`새 노드 ${node.label} 를 만든다.`, 1, { items: [...items, node], floating: { id: node.id, near: index }, marks: { [prev.id]: 'is-current', [node.id]: 'is-done' }, pointers: { prev_node: prev.id }, links: [...base, [node.id, null, '']] });
+  record('1) 새 노드의 next 가 prev_node.next 를 가리키게 한다. (순서가 중요하다)', 2, { items: [...items, node], floating: { id: node.id, near: index }, marks: { [prev.id]: 'is-current', [node.id]: 'is-done' }, pointers: { prev_node: prev.id }, links: [...base, [node.id, chain[index + 1] ?? null, 'on']] });
+  const changed = base.map(([from, to]) => (from === prev.id ? [from, node.id, 'on'] : [from, to, '']));
+  record('2) prev_node.next 가 새 노드를 가리키게 한다. 순서를 거꾸로 하면 뒤쪽 노드를 잃어버린다.', 3, { items: [...items, node], floating: { id: node.id, near: index }, marks: { [prev.id]: 'is-current', [node.id]: 'is-done' }, pointers: { prev_node: prev.id }, links: [...changed, [node.id, chain[index + 1] ?? null, '']] });
+  items.splice(index + 1, 0, node);
+  record('삽입 완료. 앞 노드를 알고 있으면 O(1)이다.', 4, { marks: { [node.id]: 'is-done' } });
+  finish();
+}
+function deleteFront() {
+  begin('deleteFront');
+  if (!items.length) { record('리스트가 비어 있다. (EmptyError)', -1); finish(); return; }
+  const removed = items[0];
+  record(`removed = head (${removed.label})`, 1, { marks: { [removed.id]: 'is-swap' }, pointers: { removed: removed.id } });
+  const chain = items.map((item) => item.id);
+  record('head 가 removed.next 를 가리키게 한다.', 2, { marks: { [removed.id]: 'is-swap' }, pointers: { head: chain[1] ?? null, removed: removed.id } });
+  items.shift();
+  record(`${removed.label} 삭제 완료. 가리키는 참조가 없어진 노드는 파이썬이 메모리에서 정리한다.`, [3, 4]);
+  finish();
+}
+function deleteAfter() {
+  const index = position();
+  begin('deleteAfter');
+  if (index + 1 >= items.length) { record(`위치 ${index} 다음에 삭제할 노드가 없다.`, -1); finish(); return; }
+  const prev = items[index], removed = items[index + 1];
+  const chain = items.map((item) => item.id);
+  record(`prev_node = ${prev.label}, removed = ${removed.label}`, 1, { marks: { [prev.id]: 'is-current', [removed.id]: 'is-swap' }, pointers: { prev_node: prev.id, removed: removed.id } });
+  const links = chain.map((id, i) => (id === prev.id ? [id, chain[i + 2] ?? null, 'on'] : [id, chain[i + 1] ?? null, id === removed.id ? 'bad' : '']));
+  record('prev_node.next 가 removed.next 를 가리키게 하여 removed 를 건너뛴다.', 2, { links, marks: { [prev.id]: 'is-current', [removed.id]: 'is-swap' }, pointers: { prev_node: prev.id, removed: removed.id } });
+  items.splice(index + 1, 1);
+  record(`${removed.label} 삭제 완료.`, [3, 4]);
+  finish();
+}
+function search() {
+  begin('search');
+  const target = value();
+  record(`'${target}' 를 head 부터 찾는다.`, 1, { pointers: { current: items[0]?.id ?? null } });
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index];
+    if (item.label === target) { record(`${index}번 노드에서 발견! (비교 ${index + 1}번)`, 3, { marks: { [item.id]: 'is-done' }, pointers: { current: item.id } }); finish(); return; }
+    record(`${item.label} 는 아니다. current = current.next`, [3, 4, 5], { marks: { [item.id]: 'is-current' }, pointers: { current: item.id } });
+  }
+  record(`'${target}' 는 없다. None 반환. 탐색은 O(N)이다.`, 6);
+  finish();
+}
+function reset() {
+  nextId = 0;
+  items = ['pear', 'apple', 'orange', 'cherry'].map((label) => ({ id: nextId++, label }));
+  begin('insertFront');
+  record('교재 프로그램 2-1 의 연결 리스트. 위의 버튼으로 연산을 실행해 보자.', -1);
+  finish();
+}
+function josephus() {
+  begin('josephus');
+  const people = Math.max(1, Math.min(12, Math.trunc(Number(document.getElementById('people').value)) || 7));
+  const step = Math.max(1, Math.min(9, Math.trunc(Number(document.getElementById('step').value)) || 3));
+  let circle = Array.from({ length: people }, (_, i) => ({ id: i, label: String(i + 1) }));
+  const output = [];
+  let prevIndex = people - 1;
+  const snapCircle = (msg, line, marks, pointers) => {
+    const chain = circle.map((item) => item.id);
+    record(msg, line, { chain, items: circle, circle: true, marks, pointers, output: output.slice() });
+  };
+  snapCircle(`${people}명이 원형 연결 리스트로 앉아 있다. prev 는 마지막 사람(${people})에서 시작한다.`, 0, {}, { prev: circle[prevIndex].id });
+  while (circle.length) {
+    for (let move = 0; move < step - 1; move++) {
+      prevIndex = (prevIndex + 1) % circle.length;
+      snapCircle(`prev 를 한 칸 옮긴다. (${move + 1}/${step - 1})`, [2, 3], { [circle[prevIndex].id]: 'is-current' }, { prev: circle[prevIndex].id });
+    }
+    const removeIndex = (prevIndex + 1) % circle.length;
+    const removed = circle[removeIndex];
+    snapCircle(`${step}번째 사람 ${removed.label} 를 제거한다.`, [4, 5], { [removed.id]: 'is-swap', [circle[prevIndex].id]: 'is-current' }, { prev: circle[prevIndex].id });
+    output.push(removed.label);
+    circle = circle.filter((item) => item !== removed);
+    if (removeIndex < prevIndex) prevIndex -= 1;
+    if (circle.length) prevIndex = prevIndex % circle.length;
+    snapCircle('prev.next = removed.next 로 원에서 뺐다.', 6, {}, circle.length ? { prev: circle[prevIndex].id } : {});
+  }
+  record(`제거 순서: ${output.join(', ')} (백준 1158 요세푸스 문제의 답 형식)`, -1, { chain: [], items: [], circle: true, output });
+  finish();
+}
+const handlers = { insertFront, insertAfter, deleteFront, deleteAfter, search, reset, josephus };
+for (const [id, handler] of Object.entries(handlers)) document.getElementById(id).addEventListener('click', handler);
+const NOTES = {
+  single: '노드는 [데이터 | next] 두 칸이다. 맨 앞 삽입/삭제는 O(1), 탐색과 k번째 접근은 O(N)이다. 파이썬 리스트(배열)와 장단점이 반대이다.',
+  circle: '마지막 노드가 첫 노드를 가리키는 원형 연결 리스트. 요세푸스 문제처럼 순서가 계속 돌아가는 상황을 자연스럽게 표현한다.',
+};
+const tabs = document.getElementById('tabs');
+[['single', '단순 연결 리스트'], ['circle', '원형 연결 리스트 - 요세푸스 문제']].forEach(([key, name]) => {
+  const button = document.createElement('button');
+  button.textContent = name;
+  button.addEventListener('click', () => {
+    mode = key;
+    [...tabs.children].forEach((tab) => tab.classList.toggle('on', tab === button));
+    document.getElementById('listTools').style.display = key === 'single' ? 'flex' : 'none';
+    document.getElementById('josephusTools').style.display = key === 'circle' ? 'flex' : 'none';
+    document.getElementById('note').textContent = NOTES[key];
+    key === 'single' ? reset() : josephus();
+  });
+  if (key === mode) button.classList.add('on');
+  tabs.appendChild(button);
+});
+document.getElementById('note').textContent = NOTES.single;
+reset();
+</script>
+</body>
+</html>

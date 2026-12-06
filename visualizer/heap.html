@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이진 힙 시각화</title>
+<link rel="stylesheet" href="assets/viz.css">
+</head>
+<body>
+<header class="top"></header>
+<main>
+  <div class="layout">
+    <section class="card">
+      <div class="toolbar">
+        <label for="input">초기 데이터</label>
+        <input type="text" id="input" value="90, 80, 70, 50, 60, 20, 30, 35, 10, 15, 45, 40">
+        <button class="primary" id="build">힙 만들기 (create_heap)</button>
+      </div>
+      <div class="toolbar">
+        <input type="number" id="value" value="5">
+        <button id="insert">삽입 (insert)</button>
+        <button id="delete">최솟값 삭제 (delete_min)</button>
+        <label><input type="checkbox" id="maxHeap"> 최대 힙</label>
+      </div>
+      <svg class="stage" id="stage" viewBox="0 0 900 440"></svg>
+      <div id="controls"></div>
+      <div class="status" id="status"></div>
+      <div class="legend">
+        <span><i style="background:var(--accent)"></i>현재 노드</span>
+        <span><i style="background:var(--compare-bg);border:1px solid var(--compare)"></i>비교 대상</span>
+        <span><i style="background:var(--swap-bg);border:1px solid var(--swap)"></i>교환</span>
+        <span><i style="background:var(--done-bg);border:1px solid var(--done)"></i>제자리</span>
+      </div>
+    </section>
+    <aside>
+      <div class="card">
+        <h2>파이썬 코드 (교재 프로그램 4-3, 4-4)</h2>
+        <pre class="code" id="code"></pre>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h2>핵심</h2>
+        <p class="note" style="margin:0">교재처럼 리스트의 1번 칸부터 저장한다. 노드 i 의 자식은 2i, 2i+1, 부모는 i // 2 이다.
+        삽입과 삭제는 트리 높이만큼만 움직이므로 O(log N)이다. 힙 만들기는 아래쪽 노드부터 downheap 하므로 O(N)이다.</p>
+      </div>
+    </aside>
+  </div>
+</main>
+<footer></footer>
+<script src="assets/viz.js"></script>
+<script>
+pageFrame('이진 힙 (우선순위 큐)', 'Part 4 트리');
+const CODE = {
+  build: ['def create_heap(self):', '    for index in range(self.size // 2, 0, -1):', '        self.downheap(index)', '',
+          'def downheap(self, index):', '    while 2 * index <= self.size:', '        child = 2 * index', '        if child < self.size and heap[child+1] < heap[child]:',
+          '            child += 1          # 더 작은 자식', '        if heap[index] <= heap[child]: break', '        swap(index, child); index = child'],
+  insert: ['def insert(self, entry):', '    self.heap.append(entry)', '    self.size += 1', '    self.upheap(self.size)', '',
+           'def upheap(self, index):', '    while index > 1 and heap[index // 2] > heap[index]:', '        swap(index, index // 2)', '        index = index // 2'],
+  delete: ['def delete_min(self):', '    minimum = self.heap[1]', '    self.heap[1] = self.heap[self.size]  # 마지막 원소를 루트로', '    self.heap.pop(); self.size -= 1',
+           '    self.downheap(1)', '    return minimum', '', 'def downheap(self, index):', '    while 2 * index <= self.size:', '        child = 더 작은 자식',
+           '        if heap[index] <= heap[child]: break', '        swap(index, child); index = child'],
+};
+const stage = document.getElementById('stage');
+let heap = [null];
+const player = new Player({ controls: document.getElementById('controls'), code: document.getElementById('code'), status: document.getElementById('status'), codeLines: CODE.build, render });
+const isMax = () => document.getElementById('maxHeap').checked;
+const better = (first, second) => (isMax() ? first > second : first < second);   // first 가 루트 쪽에 더 알맞은가
+
+function render(state) {
+  S.clear(stage);
+  const values = state.heap || [null];
+  const size = values.length - 1;
+  const point = (index) => {
+    const depth = Math.floor(Math.log2(index));
+    const slot = index - 2 ** depth;
+    const width = 860 / 2 ** depth;
+    return [20 + width * (slot + 0.5), 36 + depth * 62];
+  };
+  for (let index = 2; index <= size; index++) {
+    const [x1, y1] = point(Math.floor(index / 2)), [x2, y2] = point(index);
+    S.line(stage, x1, y1, x2, y2, 'edge', 18);
+  }
+  for (let index = 1; index <= size; index++) {
+    const [x, y] = point(index);
+    S.node(stage, x, y, values[index], (state.marks && state.marks[index]) || '', 18);
+  }
+  const cell = Math.min(52, 860 / Math.max(size + 1, 1));
+  const startX = 450 - cell * (size + 1) / 2;
+  for (let index = 0; index <= size; index++) {
+    S.box(stage, startX + index * cell, 350, cell - 2, 36, index === 0 ? '-' : values[index], (state.marks && state.marks[index]) || (index === 0 ? 'is-ghost' : ''));
+    S.text(stage, startX + index * cell + cell / 2, 404, index, 'caption');
+  }
+  S.text(stage, 450, 428, '리스트 저장 모습 (0번 칸은 사용하지 않음)', 'caption');
+}
+
+function downheap(steps, values, index, size, lines) {
+  while (2 * index <= size) {
+    let child = 2 * index;
+    if (child < size && better(values[child + 1], values[child])) child += 1;
+    steps.push({ state: { heap: values.slice(), marks: { [index]: 'is-current', [child]: 'is-compare' } }, line: lines.compare,
+      msg: `노드 ${values[index]} 와 ${isMax() ? '더 큰' : '더 작은'} 자식 ${values[child]} 비교` });
+    if (!better(values[child], values[index])) {
+      steps.push({ state: { heap: values.slice(), marks: { [index]: 'is-done' } }, line: lines.stop, msg: `${values[index]} 가 자식보다 ${isMax() ? '크거나' : '작거나'} 같으므로 제자리이다.` });
+      return;
+    }
+    [values[index], values[child]] = [values[child], values[index]];
+    steps.push({ state: { heap: values.slice(), marks: { [index]: 'is-swap', [child]: 'is-swap' } }, line: lines.swap, msg: '교환하고 한 층 내려간다.' });
+    index = child;
+  }
+  steps.push({ state: { heap: values.slice(), marks: { [index]: 'is-done' } }, line: lines.loop, msg: `${values[index]} 는 리프에 도달했다.` });
+}
+
+function build() {
+  const values = [null, ...parseInts(document.getElementById('input').value, 31)];
+  const size = values.length - 1;
+  const steps = [{ state: { heap: values.slice(), marks: {} }, line: 0, msg: `힙 속성을 만족하지 않는 리스트 (원소 ${size}개). 자식이 있는 마지막 노드 ${Math.floor(size / 2)}번부터 거꾸로 downheap 한다.` }];
+  for (let index = Math.floor(size / 2); index >= 1; index--) {
+    steps.push({ state: { heap: values.slice(), marks: { [index]: 'is-current' } }, line: [1, 2], msg: `${index}번 노드 (${values[index]}) 에서 downheap 시작` });
+    downheap(steps, values, index, size, { compare: [6, 7, 8], stop: 9, swap: 10, loop: 5 });
+  }
+  steps.push({ state: { heap: values.slice(), marks: { 1: 'is-done' } }, line: -1, msg: `힙 완성. 루트 ${values[1]} 가 ${isMax() ? '최댓값' : '최솟값'}이다.` });
+  heap = values;
+  player.setCode(CODE.build);
+  player.load(steps);
+}
+
+function insertValue() {
+  const value = Math.trunc(Number(document.getElementById('value').value));
+  if (!Number.isFinite(value) || heap.length > 31) return;
+  const values = heap.slice();
+  values.push(value);
+  let index = values.length - 1;
+  const steps = [{ state: { heap: values.slice(), marks: { [index]: 'is-current' } }, line: [1, 2, 3], msg: `${value} 를 맨 끝(${index}번)에 넣고 upheap 한다.` }];
+  while (index > 1) {
+    const parent = Math.floor(index / 2);
+    steps.push({ state: { heap: values.slice(), marks: { [index]: 'is-current', [parent]: 'is-compare' } }, line: 6, msg: `부모 ${values[parent]} 와 비교` });
+    if (!better(values[index], values[parent])) break;
+    [values[index], values[parent]] = [values[parent], values[index]];
+    steps.push({ state: { heap: values.slice(), marks: { [index]: 'is-swap', [parent]: 'is-swap' } }, line: [7, 8], msg: '부모와 교환하고 한 층 올라간다.' });
+    index = parent;
+  }
+  steps.push({ state: { heap: values.slice(), marks: { [index]: 'is-done' } }, line: -1, msg: `${value} 가 제자리(${index}번)를 찾았다.` });
+  heap = values;
+  player.setCode(CODE.insert);
+  player.load(steps);
+}
+
+function deleteRoot() {
+  if (heap.length <= 1) { player.load([{ state: { heap: [null] }, line: -1, msg: '힙이 비어 있다.' }]); return; }
+  const values = heap.slice();
+  const root = values[1];
+  const steps = [{ state: { heap: values.slice(), marks: { 1: 'is-swap', [values.length - 1]: 'is-swap' } }, line: [1, 2], msg: `루트 ${root} 를 꺼낸다. 마지막 원소 ${values[values.length - 1]} 를 루트 자리로 옮긴다.` }];
+  values[1] = values[values.length - 1];
+  values.pop();
+  const size = values.length - 1;
+  if (size >= 1) {
+    steps.push({ state: { heap: values.slice(), marks: { 1: 'is-current' } }, line: [3, 4], msg: '루트에서 downheap 시작' });
+    downheap(steps, values, 1, size, { compare: [8, 9], stop: 10, swap: 11, loop: 8 });
+  }
+  steps.push({ state: { heap: values.slice(), marks: {} }, line: 5, msg: `${root} 반환. 힙 크기 ${size}` });
+  heap = values;
+  player.setCode(CODE.delete);
+  player.load(steps);
+}
+
+document.getElementById('build').addEventListener('click', build);
+document.getElementById('insert').addEventListener('click', insertValue);
+document.getElementById('delete').addEventListener('click', deleteRoot);
+document.getElementById('maxHeap').addEventListener('change', build);
+build();
+</script>
+</body>
+</html>

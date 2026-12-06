@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스택과 큐 시각화</title>
+<link rel="stylesheet" href="assets/viz.css">
+</head>
+<body>
+<header class="top"></header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <div class="layout">
+    <section class="card">
+      <div class="toolbar" id="basicTools">
+        <input type="text" id="value" value="apple" style="min-width:120px">
+        <button class="primary" id="pushBtn">push</button>
+        <button id="popBtn">pop</button>
+        <button id="peekBtn">peek</button>
+        <button id="clearBtn">비우기</button>
+      </div>
+      <div class="toolbar" id="exprTools" style="display:none">
+        <label for="expr">식</label>
+        <input type="text" id="expr" style="min-width:300px">
+        <button class="primary" id="exprRun">시작</button>
+      </div>
+      <svg class="stage" id="stage" viewBox="0 0 900 440"></svg>
+      <div id="controls"></div>
+      <div class="status" id="status"></div>
+    </section>
+    <aside>
+      <div class="card">
+        <h2>파이썬 코드</h2>
+        <pre class="code" id="code"></pre>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h2>핵심</h2>
+        <p class="note" style="margin:0" id="note"></p>
+      </div>
+    </aside>
+  </div>
+</main>
+<footer></footer>
+<script src="assets/viz.js"></script>
+<script>
+pageFrame('스택과 큐', 'Part 3 스택과 큐');
+const MODES = {
+  stack: { name: '스택', code: ['stack = []', 'stack.append(item)      # push: 맨 위에 넣기', 'stack.pop()             # pop: 맨 위에서 꺼내기', 'stack[-1]               # peek: 맨 위 보기'],
+    note: 'LIFO(Last In, First Out). 리스트의 끝을 top 으로 쓰면 push, pop 이 모두 O(1)이다.' },
+  queue: { name: '큐', code: ['from collections import deque', 'queue = deque()', 'queue.append(item)      # add: 뒤에 넣기', 'queue.popleft()         # remove: 앞에서 꺼내기', 'queue[0]                # 맨 앞 보기'],
+    note: 'FIFO(First In, First Out). list.pop(0) 은 O(N)이므로 deque.popleft() (O(1))를 쓴다.' },
+  bracket: { name: '괄호 검사', code: ['def is_balanced(expression):', '    stack = []', '    for char in expression:', '        if char in "([{":', '            stack.append(char)', '        elif char in ")]}":',
+    '            if not stack or stack.pop() != 짝(char):', '                return False', '    return not stack'], note: '여는 괄호는 push, 닫는 괄호가 오면 pop 해서 짝을 맞춘다. 마지막에 스택이 비어 있어야 올바른 괄호이다.', sample: '{[(a+b)*c]-(d)}' },
+  postfix: { name: '후위 표기식 계산', code: ['def evaluate_postfix(tokens):', '    stack = []', '    for token in tokens:', '        if token in "+-*/":', '            right = stack.pop()     # 먼저 나오는 것이 오른쪽', '            left = stack.pop()', '            stack.append(left 연산 right)', '        else:', '            stack.append(int(token))', '    return stack.pop()'],
+    note: '피연산자는 push, 연산자를 만나면 두 개를 pop 해서 계산한 결과를 push 한다. 괄호가 필요 없다.', sample: '5 1 2 + 4 * + 3 -' },
+  infix: { name: '중위 -> 후위 변환', code: ['for token in tokens:', '    if token == "(": operators.append(token)', '    elif token == ")":', '        while operators[-1] != "(": output.append(operators.pop())', '        operators.pop()', '    elif token 이 연산자:',
+    '        while operators and top 의 우선순위 >= token 의 우선순위:', '            output.append(operators.pop())', '        operators.append(token)', '    else: output.append(token)     # 피연산자', 'while operators: output.append(operators.pop())'],
+    note: '연산자 우선순위를 스택으로 관리한다(Dijkstra 의 shunting-yard 알고리즘). 컴파일러가 수식을 해석하는 기본 원리이다.', sample: '( 3 + 4 ) * 2 - 8 / 4' },
+};
+let mode = 'stack';
+let items = [];
+const stage = document.getElementById('stage');
+const player = new Player({ controls: document.getElementById('controls'), code: document.getElementById('code'), status: document.getElementById('status'), codeLines: MODES.stack.code, render });
+
+function drawStack(values, x, highlight, title) {
+  S.text(stage, x + 60, 30, title, 'caption', { style: 'font-size:13px' });
+  S.el('path', { d: `M ${x} 50 L ${x} 400 L ${x + 120} 400 L ${x + 120} 50`, fill: 'none', stroke: '#94a3b8', 'stroke-width': 2 }, stage);
+  values.forEach((value, index) => {
+    const y = 360 - index * 42;
+    S.box(stage, x + 6, y, 108, 36, value, index === values.length - 1 ? (highlight || '') : '');
+  });
+  if (values.length) S.text(stage, x + 150, 360 - (values.length - 1) * 42 + 22, '<- top', 'pointer');
+}
+function drawQueue(values, highlight) {
+  S.el('path', { d: 'M 60 170 L 840 170 M 60 250 L 840 250', stroke: '#94a3b8', 'stroke-width': 2 }, stage);
+  values.forEach((value, index) => S.box(stage, 70 + index * 96, 186, 88, 48, value, (index === 0 && highlight === 'front') || (index === values.length - 1 && highlight === 'rear') ? 'is-current' : ''));
+  if (values.length) {
+    S.text(stage, 114, 150, 'front (꺼내는 쪽)', 'pointer');
+    S.text(stage, 70 + (values.length - 1) * 96 + 44, 285, 'rear (넣는 쪽)', 'pointer');
+  }
+}
+function drawTokens(tokens, current) {
+  const width = Math.min(56, 820 / Math.max(tokens.length, 1));
+  tokens.forEach((token, index) => S.box(stage, 40 + index * width, 20, width - 4, 34, token, index === current ? 'is-current' : index < current ? 'is-ghost' : ''));
+}
+function render(state) {
+  S.clear(stage);
+  if (state.kind === 'stack') drawStack(state.items, 380, state.hl, '스택');
+  if (state.kind === 'queue') drawQueue(state.items, state.hl);
+  if (state.kind === 'expr') {
+    drawTokens(state.tokens, state.current);
+    drawStackAt(state.stack, state.hl);
+    if (state.output) {
+      S.text(stage, 620, 120, '출력(후위 표기)', 'caption', { style: 'font-size:13px' });
+      S.text(stage, 620, 150, state.output.join(' ') || '(비어 있음)', 'box-label');
+    }
+    if (state.result !== undefined) S.text(stage, 620, 220, state.result, 'box-label', { style: 'font-size:22px' });
+  }
+}
+function drawStackAt(values, highlight) {
+  S.el('path', { d: 'M 300 90 L 300 420 L 420 420 L 420 90', fill: 'none', stroke: '#94a3b8', 'stroke-width': 2 }, stage);
+  S.text(stage, 360, 80, '스택', 'caption', { style: 'font-size:13px' });
+  values.forEach((value, index) => S.box(stage, 306, 380 - index * 40, 108, 34, value, index === values.length - 1 ? (highlight || '') : ''));
+}
+
+function basic(action) {
+  const value = document.getElementById('value').value.trim() || 'x';
+  const steps = [];
+  const kind = mode;
+  const show = (msg, line, hl) => steps.push({ state: { kind, items: items.slice(), hl }, line, msg });
+  if (action === 'push') {
+    if (items.length >= 8) { show('화면에는 8개까지만 넣을 수 있다.', -1); }
+    else { items.push(value); show(kind === 'stack' ? `${value} 를 맨 위(top)에 push` : `${value} 를 뒤(rear)에 add`, kind === 'stack' ? 1 : 2, kind === 'stack' ? 'is-done' : 'rear'); }
+  } else if (action === 'pop') {
+    if (!items.length) show('비어 있어서 꺼낼 수 없다. (underflow)', -1);
+    else if (kind === 'stack') { show(`맨 위의 ${items[items.length - 1]} 를 꺼낸다.`, 2, 'is-swap'); const top = items.pop(); show(`pop() -> ${top}`, 2); }
+    else { show(`맨 앞의 ${items[0]} 를 꺼낸다.`, 3, 'front'); const front = items.shift(); show(`popleft() -> ${front}`, 3); }
+  } else if (action === 'peek') {
+    show(items.length ? `${kind === 'stack' ? 'top' : 'front'} 값은 ${kind === 'stack' ? items[items.length - 1] : items[0]} (꺼내지 않는다)` : '비어 있다.', kind === 'stack' ? 3 : 4, kind === 'stack' ? 'is-current' : 'front');
+  } else { items = []; show('비웠다.', -1); }
+  player.load(steps);
+}
+
+const PAIRS = { ')': '(', ']': '[', '}': '{' };
+const PRIORITY = { '+': 1, '-': 1, '*': 2, '/': 2 };
+function exprRun() {
+  const text = document.getElementById('expr').value;
+  const steps = [];
+  let stack = [];
+  if (mode === 'bracket') {
+    const tokens = [...text.replace(/\s+/g, '')];
+    const push = (msg, line, current, hl) => steps.push({ state: { kind: 'expr', tokens, current, stack: stack.slice(), hl }, line, msg });
+    push('왼쪽부터 한 글자씩 본다.', [1, 2], -1);
+    let ok = true;
+    for (let index = 0; index < tokens.length && ok; index++) {
+      const char = tokens[index];
+      if ('([{'.includes(char)) { stack.push(char); push(`여는 괄호 ${char} 를 push`, [3, 4], index, 'is-done'); }
+      else if (PAIRS[char]) {
+        if (!stack.length) { push(`닫는 괄호 ${char} 와 짝을 이룰 여는 괄호가 없다. 올바르지 않다.`, [6, 7], index); ok = false; break; }
+        const top = stack[stack.length - 1];
+        push(`닫는 괄호 ${char}: top 의 ${top} 를 pop 하여 짝 확인`, 6, index, 'is-compare');
+        stack.pop();
+        if (top !== PAIRS[char]) { push(`${top} 와 ${char} 는 짝이 아니다. 올바르지 않다.`, 7, index); ok = false; break; }
+        push(`${top}${char} 짝이 맞다.`, 6, index);
+      } else push(`${char} 는 괄호가 아니므로 무시한다.`, 2, index);
+    }
+    if (ok) push(stack.length ? `끝났는데 스택에 ${stack.join('')} 가 남았다. 올바르지 않다.` : '끝까지 짝이 맞고 스택이 비었다. 올바른 괄호이다.', 8, tokens.length);
+  } else if (mode === 'postfix') {
+    const tokens = text.trim().split(/\s+/).filter(Boolean);
+    const push = (msg, line, current, hl, result) => steps.push({ state: { kind: 'expr', tokens, current, stack: stack.slice(), hl, result }, line, msg });
+    push('후위 표기식을 왼쪽부터 읽는다.', [1, 2], -1);
+    for (let index = 0; index < tokens.length; index++) {
+      const token = tokens[index];
+      if (PRIORITY[token]) {
+        if (stack.length < 2) { push('피연산자가 부족하다. 잘못된 식이다.', 4, index); break; }
+        const right = stack.pop(), left = stack.pop();
+        push(`연산자 ${token}: right = ${right}, left = ${left} 를 pop`, [4, 5], index);
+        const value = token === '+' ? left + right : token === '-' ? left - right : token === '*' ? left * right : left / right;
+        stack.push(value);
+        push(`${left} ${token} ${right} = ${value} 를 push`, 6, index, 'is-done');
+      } else {
+        stack.push(Number(token));
+        push(`피연산자 ${token} 를 push`, 8, index, 'is-done');
+      }
+    }
+    push(stack.length === 1 ? `결과: ${stack[0]}` : '스택에 값이 하나만 남아야 한다. 식을 확인하자.', 9, tokens.length, '', stack.length === 1 ? `= ${stack[0]}` : undefined);
+  } else {
+    const tokens = text.trim().split(/\s+/).filter(Boolean);
+    const output = [];
+    const push = (msg, line, current, hl) => steps.push({ state: { kind: 'expr', tokens, current, stack: stack.slice(), hl, output: output.slice() }, line, msg });
+    push('중위 표기식을 왼쪽부터 읽는다. (토큰은 공백으로 구분)', 0, -1);
+    for (let index = 0; index < tokens.length; index++) {
+      const token = tokens[index];
+      if (token === '(') { stack.push(token); push('( 를 push', 1, index, 'is-done'); }
+      else if (token === ')') {
+        while (stack.length && stack[stack.length - 1] !== '(') { output.push(stack.pop()); push(`( 가 나올 때까지 pop 하여 출력: ${output[output.length - 1]}`, 3, index); }
+        stack.pop(); push('( 를 버린다.', 4, index);
+      } else if (PRIORITY[token]) {
+        while (stack.length && stack[stack.length - 1] !== '(' && PRIORITY[stack[stack.length - 1]] >= PRIORITY[token]) {
+          output.push(stack.pop()); push(`top 의 ${output[output.length - 1]} 가 ${token} 보다 우선순위가 같거나 높으므로 먼저 출력`, [6, 7], index);
+        }
+        stack.push(token); push(`${token} 를 push`, 8, index, 'is-done');
+      } else { output.push(token); push(`피연산자 ${token} 는 바로 출력`, 9, index); }
+    }
+    while (stack.length) { output.push(stack.pop()); push(`남은 연산자 ${output[output.length - 1]} 출력`, 10, tokens.length); }
+    push(`후위 표기식: ${output.join(' ')}  (후위 표기식 계산 탭에 넣어 확인해 보자)`, -1, tokens.length);
+  }
+  player.load(steps);
+}
+
+document.getElementById('pushBtn').addEventListener('click', () => basic('push'));
+document.getElementById('popBtn').addEventListener('click', () => basic('pop'));
+document.getElementById('peekBtn').addEventListener('click', () => basic('peek'));
+document.getElementById('clearBtn').addEventListener('click', () => basic('clear'));
+document.getElementById('exprRun').addEventListener('click', exprRun);
+const tabs = document.getElementById('tabs');
+Object.entries(MODES).forEach(([key, info]) => {
+  const button = document.createElement('button');
+  button.textContent = info.name;
+  button.addEventListener('click', () => {
+    mode = key;
+    [...tabs.children].forEach((tab) => tab.classList.toggle('on', tab === button));
+    const basicMode = key === 'stack' || key === 'queue';
+    document.getElementById('basicTools').style.display = basicMode ? 'flex' : 'none';
+    document.getElementById('exprTools').style.display = basicMode ? 'none' : 'flex';
+    document.getElementById('pushBtn').textContent = key === 'queue' ? 'add (enqueue)' : 'push';
+    document.getElementById('popBtn').textContent = key === 'queue' ? 'remove (dequeue)' : 'pop';
+    document.getElementById('note').textContent = info.note;
+    player.setCode(info.code);
+    if (basicMode) {
+      items = ['apple', 'orange', 'cherry'];
+      player.load([{ state: { kind: key, items: items.slice() }, line: -1, msg: key === 'stack' ? '사과, 오렌지, 체리를 push 한 스택 (교재 프로그램 3-1)' : '사과, 오렌지, 체리를 넣은 큐 (교재 프로그램 3-3)' }]);
+    } else { document.getElementById('expr').value = info.sample; exprRun(); }
+  });
+  if (key === mode) button.classList.add('on');
+  tabs.appendChild(button);
+});
+tabs.children[0].click();
+</script>
+</body>
+</html>

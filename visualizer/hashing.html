@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>해시 테이블 시각화</title>
+<link rel="stylesheet" href="assets/viz.css">
+</head>
+<body>
+<header class="top"></header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <div class="layout">
+    <section class="card">
+      <div class="toolbar">
+        <label for="input">키 목록</label>
+        <input type="text" id="input" value="25, 37, 18, 55, 22, 35, 50, 63">
+        <label for="size">테이블 크기 M</label>
+        <input type="number" id="size" value="13" min="3" max="23">
+        <button class="primary" id="build">하나씩 넣기</button>
+      </div>
+      <div class="toolbar">
+        <input type="number" id="key" value="50">
+        <button id="insert">삽입</button>
+        <button id="search">탐색</button>
+        <button id="delete">삭제</button>
+      </div>
+      <svg class="stage" id="stage" viewBox="0 0 900 440"></svg>
+      <div id="controls"></div>
+      <div class="status" id="status"></div>
+      <div class="legend">
+        <span><i style="background:var(--accent)"></i>해시값(초기 위치)</span>
+        <span><i style="background:var(--compare-bg);border:1px solid var(--compare)"></i>조사 중(충돌)</span>
+        <span><i style="background:var(--done-bg);border:1px solid var(--done)"></i>저장/발견</span>
+        <span><i style="background:var(--swap-bg);border:1px solid var(--swap)"></i>삭제 표시($)</span>
+      </div>
+    </section>
+    <aside>
+      <div class="card">
+        <h2>파이썬 코드</h2>
+        <pre class="code" id="code"></pre>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h2>통계</h2>
+        <dl class="kv" id="info"></dl>
+        <p class="note" id="note"></p>
+      </div>
+    </aside>
+  </div>
+</main>
+<footer></footer>
+<script src="assets/viz.js"></script>
+<script>
+pageFrame('해시 테이블', 'Part 6 해시 테이블');
+const MODES = {
+  linear: { name: '선형 조사', code: ['def put(self, key, value):', '    start = key % M', '    for step in range(M):', '        slot = (start + step) % M      # 1칸씩', '        if keys[slot] is None or 삭제표시:', '            keys[slot] = key; return', '        if keys[slot] == key: 값 갱신; return'],
+    note: '충돌하면 바로 다음 칸을 본다. 찬 칸이 연속으로 뭉치는 1차 군집화가 생긴다. 삭제할 때는 빈칸 대신 $ 표시를 남겨야 뒤쪽 키를 찾을 수 있다.' },
+  quadratic: { name: '이차 조사', code: ['def put(self, key, value):', '    start = key % M', '    for step in range(M):', '        slot = (start + step * step) % M   # 1, 4, 9, 16 칸', '        if keys[slot] is None:', '            keys[slot] = key; return', '        if keys[slot] == key: 값 갱신; return'],
+    note: '1, 4, 9, 16 ... 칸씩 떨어진 곳을 본다. 1차 군집화는 줄지만, 해시값이 같은 키끼리 같은 경로를 따르는 2차 군집화가 생긴다.' },
+  double: { name: '이중 해싱', code: ['def put(self, key, value):', '    start = key % M', '    jump = 7 - key % 7                 # 두 번째 해시 함수', '    for step in range(M):', '        slot = (start + step * jump) % M', '        if keys[slot] is None:', '            keys[slot] = key; return'],
+    note: '이동 간격을 두 번째 해시 함수로 정한다. 해시값이 같아도 키마다 간격이 달라 군집화가 크게 줄어든다. M 이 소수이면 모든 칸을 방문한다.' },
+  chaining: { name: '체이닝', code: ['def put(self, key, value):', '    index = key % M', '    node = buckets[index]', '    while node:                        # 이미 있는지 확인', '        if node.key == key: 값 갱신; return', '        node = node.next', '    buckets[index] = Node(key, value, buckets[index])  # 맨 앞에'],
+    note: '각 칸이 연결 리스트의 머리이다. 충돌한 키는 같은 칸의 체인에 붙는다. 테이블이 가득 차지 않고 삭제도 간단하다.' },
+};
+let mode = 'linear';
+let table = [];
+let steps = [];
+let size = 13;
+const DELETED = '$';
+const stage = document.getElementById('stage');
+const player = new Player({ controls: document.getElementById('controls'), code: document.getElementById('code'), status: document.getElementById('status'), codeLines: MODES.linear.code, render });
+
+function probe(key, step) {
+  const start = ((key % size) + size) % size;
+  if (mode === 'linear') return (start + step) % size;
+  if (mode === 'quadratic') return (start + step * step) % size;
+  if (mode === 'double') return (start + step * (7 - (((key % 7) + 7) % 7))) % size;
+  return start;
+}
+function record(msg, line, marks = {}, extra = {}) { steps.push({ state: Object.assign({ table: snap(table), marks }, extra), line, msg }); }
+
+function render(state) {
+  S.clear(stage);
+  const data = state.table || [];
+  const cell = Math.min(62, 860 / size);
+  const startX = 450 - cell * size / 2;
+  for (let index = 0; index < size; index++) {
+    const x = startX + index * cell;
+    const cls = (state.marks && state.marks[index]) || '';
+    if (mode === 'chaining') {
+      S.box(stage, x, 40, cell - 4, 38, '', cls);
+      S.text(stage, x + (cell - 4) / 2, 30, index, 'caption');
+      (data[index] || []).forEach((key, depth) => {
+        const y = 110 + depth * 52;
+        S.line(stage, x + (cell - 4) / 2, y - 32 + (depth === 0 ? 0 : 0), x + (cell - 4) / 2, y, 'edge', 0, 'arrow');
+        S.box(stage, x, y, cell - 4, 34, key, state.chainMark && state.chainMark[0] === index && state.chainMark[1] === depth ? state.chainMark[2] : '');
+      });
+    } else {
+      const value = data[index];
+      S.box(stage, x, 150, cell - 4, 46, value === null || value === undefined ? '' : value, cls || (value === DELETED ? 'is-swap' : ''));
+      S.text(stage, x + (cell - 4) / 2, 218, index, 'caption');
+    }
+  }
+  if (state.path && state.path.length && mode !== 'chaining') {
+    state.path.forEach((slot, order) => {
+      const x = startX + slot * cell + (cell - 4) / 2;
+      S.text(stage, x, 136 - (order % 3) * 14, `${order + 1}`, 'pointer');
+    });
+    S.text(stage, 450, 270, '파란 숫자: 조사한 순서', 'caption');
+  }
+  const stored = mode === 'chaining' ? data.reduce((sum, chain) => sum + (chain ? chain.length : 0), 0) : data.filter((v) => v !== null && v !== DELETED).length;
+  const longest = mode === 'chaining' ? Math.max(0, ...data.map((chain) => (chain ? chain.length : 0))) : '-';
+  document.getElementById('info').innerHTML = `<dt>저장된 키</dt><dd>${stored}</dd><dt>적재율 N/M</dt><dd>${(stored / size).toFixed(2)}</dd>` +
+    `<dt>마지막 연산 조사 횟수</dt><dd>${state.probes || 0}</dd>` + (mode === 'chaining' ? `<dt>가장 긴 체인</dt><dd>${longest}</dd>` : '');
+}
+
+function put(key) {
+  const start = ((key % size) + size) % size;
+  record(`h(${key}) = ${key} % ${size} = <b>${start}</b>`, 1, { [start]: 'is-current' });
+  if (mode === 'chaining') {
+    const chain = table[start];
+    if (chain.includes(key)) { record(`${key} 는 이미 체인에 있다.`, 4, {}, { chainMark: [start, chain.indexOf(key), 'is-done'] }); return; }
+    chain.unshift(key);
+    record(`${start}번 체인의 맨 앞에 ${key} 를 붙인다. (체인 길이 ${chain.length})`, 6, { [start]: 'is-current' }, { chainMark: [start, 0, 'is-done'], probes: chain.length });
+    return;
+  }
+  const path = [];
+  let firstDeleted = -1;
+  for (let step = 0; step < size; step++) {
+    const slot = probe(key, step);
+    path.push(slot);
+    if (table[slot] === null) {
+      const target = firstDeleted >= 0 ? firstDeleted : slot;
+      table[target] = key;
+      record(`${slot}번 칸이 비어 있다. ${target}번 칸에 ${key} 저장 (조사 ${path.length}번)`, [4, 5], { [target]: 'is-done' }, { path: path.slice(), probes: path.length });
+      return;
+    }
+    if (table[slot] === DELETED) {
+      if (firstDeleted < 0) firstDeleted = slot;
+      record(`${slot}번 칸은 삭제 표시($). 재사용할 수 있지만, 같은 키가 뒤에 있는지 계속 확인한다.`, 4, { [slot]: 'is-compare' }, { path: path.slice() });
+      continue;
+    }
+    if (table[slot] === key) { record(`${key} 가 이미 ${slot}번 칸에 있다. 값만 갱신한다.`, 6, { [slot]: 'is-done' }, { path: path.slice(), probes: path.length }); return; }
+    record(`${slot}번 칸에는 ${table[slot]} 가 있다. 충돌! 다음 위치를 조사한다.`, 3, { [slot]: 'is-compare' }, { path: path.slice() });
+  }
+  if (firstDeleted >= 0) { table[firstDeleted] = key; record(`삭제 표시 칸 ${firstDeleted} 에 저장`, 5, { [firstDeleted]: 'is-done' }, { path }); return; }
+  record(`빈칸을 찾지 못했다. ${mode === 'quadratic' ? '이차 조사는 모든 칸을 방문한다는 보장이 없다. 적재율을 1/2 이하로 유지하자.' : '테이블이 가득 찼다.'}`, -1, {}, { path });
+}
+function find(key, removeIt) {
+  const start = ((key % size) + size) % size;
+  record(`h(${key}) = ${start}`, 1, { [start]: 'is-current' });
+  if (mode === 'chaining') {
+    const chain = table[start];
+    for (let depth = 0; depth < chain.length; depth++) {
+      if (chain[depth] === key) {
+        record(`체인 ${depth + 1}번째에서 ${key} 발견`, 4, {}, { chainMark: [start, depth, removeIt ? 'is-swap' : 'is-done'], probes: depth + 1 });
+        if (removeIt) { chain.splice(depth, 1); record(`체인에서 ${key} 를 떼어 낸다.`, -1, {}); }
+        return;
+      }
+      record(`체인 ${depth + 1}번째 ${chain[depth]} 는 아니다.`, 5, {}, { chainMark: [start, depth, 'is-compare'] });
+    }
+    record(`${key} 는 없다.`, -1);
+    return;
+  }
+  const path = [];
+  for (let step = 0; step < size; step++) {
+    const slot = probe(key, step);
+    path.push(slot);
+    if (table[slot] === null) { record(`${slot}번 칸이 비어 있으므로 ${key} 는 없다. (조사 ${path.length}번)`, -1, { [slot]: 'is-compare' }, { path: path.slice(), probes: path.length }); return; }
+    if (table[slot] === key) {
+      record(`${slot}번 칸에서 ${key} 발견 (조사 ${path.length}번)`, -1, { [slot]: removeIt ? 'is-swap' : 'is-done' }, { path: path.slice(), probes: path.length });
+      if (removeIt) {
+        table[slot] = mode === 'linear' ? DELETED : DELETED;
+        record(`빈칸(None)으로 만들면 뒤로 밀려난 키를 찾을 수 없게 된다. 그래서 삭제 표시 $ 를 남긴다.`, -1, { [slot]: 'is-swap' }, { path: path.slice() });
+      }
+      return;
+    }
+    record(`${slot}번 칸 ${table[slot] === DELETED ? '(삭제 표시는 건너뛴다)' : `${table[slot]} 는 아니다`}`, 3, { [slot]: 'is-compare' }, { path: path.slice() });
+  }
+  record(`${key} 는 없다.`, -1, {}, { path });
+}
+
+function reset() {
+  size = Math.max(3, Math.min(23, Math.trunc(Number(document.getElementById('size').value)) || 13));
+  table = mode === 'chaining' ? Array.from({ length: size }, () => []) : Array(size).fill(null);
+}
+function build() {
+  reset();
+  steps = [];
+  record(`크기 ${size} 인 빈 해시 테이블. 해시 함수는 key % ${size}`, -1);
+  for (const key of parseInts(document.getElementById('input').value, 30)) put(key);
+  record('모든 키를 넣었다.', -1);
+  player.setCode(MODES[mode].code);
+  player.load(steps);
+}
+function single(action) {
+  const key = Math.trunc(Number(document.getElementById('key').value));
+  steps = [];
+  if (action === 'insert') put(key); else find(key, action === 'delete');
+  player.load(steps);
+}
+document.getElementById('build').addEventListener('click', build);
+document.getElementById('insert').addEventListener('click', () => single('insert'));
+document.getElementById('search').addEventListener('click', () => single('search'));
+document.getElementById('delete').addEventListener('click', () => single('delete'));
+const tabs = document.getElementById('tabs');
+Object.entries(MODES).forEach(([key, info]) => {
+  const button = document.createElement('button');
+  button.textContent = info.name;
+  button.addEventListener('click', () => {
+    mode = key;
+    [...tabs.children].forEach((tab) => tab.classList.toggle('on', tab === button));
+    document.getElementById('note').textContent = info.note;
+    build();
+  });
+  if (key === mode) button.classList.add('on');
+  tabs.appendChild(button);
+});
+document.getElementById('note').textContent = MODES[mode].note;
+build();
+</script>
+</body>
+</html>

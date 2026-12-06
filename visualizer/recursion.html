@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>순환(재귀) 시각화</title>
+<link rel="stylesheet" href="assets/viz.css">
+</head>
+<body>
+<header class="top"></header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <div class="layout">
+    <section class="card">
+      <div class="toolbar">
+        <label for="count">n</label>
+        <input type="number" id="count" value="3" min="1" max="6">
+        <label id="memoLabel" style="display:none"><input type="checkbox" id="memo"> 메모이제이션 사용</label>
+        <button class="primary" id="run">시작</button>
+      </div>
+      <svg class="stage" id="stage" viewBox="0 0 900 440"></svg>
+      <div id="controls"></div>
+      <div class="status" id="status"></div>
+    </section>
+    <aside>
+      <div class="card">
+        <h2>파이썬 코드</h2>
+        <pre class="code" id="code"></pre>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h2>호출 스택 (위가 가장 최근 호출)</h2>
+        <div id="panel" class="panel-list"></div>
+        <p class="note" id="note"></p>
+      </div>
+    </aside>
+  </div>
+</main>
+<footer></footer>
+<script src="assets/viz.js"></script>
+<script>
+pageFrame('순환(재귀)', 'Part 1 자료구조를 배우기 위한 준비');
+const MODES = {
+  hanoi: { name: '하노이 탑', code: ['def hanoi(n, source, via, target):', '    if n == 0:                     # 기저 사례', '        return', '    hanoi(n - 1, source, target, via)', '    move(source, target)           # 가장 큰 원판 이동', '    hanoi(n - 1, via, source, target)'],
+    note: '이동 횟수 T(n) = 2T(n-1) + 1 = 2^n - 1. 원판이 하나 늘 때마다 이동 횟수가 약 두 배가 된다.' },
+  fib: { name: '피보나치 호출 트리', code: ['def fib(n):', '    if n < 2:                      # 기저 사례', '        return n', '    if n in memo: return memo[n]   # (메모이제이션)', '    memo[n] = fib(n - 1) + fib(n - 2)', '    return memo[n]'],
+    note: '단순 순환은 같은 값을 여러 번 다시 계산하여 호출이 O(2^n)번 일어난다. 메모이제이션을 켜면 각 n 을 한 번씩만 계산한다(O(n)).' },
+};
+let mode = 'hanoi';
+const stage = document.getElementById('stage');
+const player = new Player({ controls: document.getElementById('controls'), code: document.getElementById('code'), status: document.getElementById('status'), codeLines: MODES.hanoi.code, render });
+
+function render(state) {
+  S.clear(stage);
+  document.getElementById('panel').innerHTML = (state.stack || []).slice().reverse().map((frame, index) => (index === 0 ? `<b>${frame}</b>` : frame)).join('<br>') || '(비어 있음)';
+  if (state.pegs) {
+    const names = ['A', 'B', 'C'];
+    const maxDisk = state.n;
+    state.pegs.forEach((peg, pegIndex) => {
+      const cx = 160 + pegIndex * 290;
+      S.el('rect', { x: cx - 4, y: 120, width: 8, height: 240, fill: '#94a3b8' }, stage);
+      S.el('rect', { x: cx - 120, y: 360, width: 240, height: 8, fill: '#94a3b8' }, stage);
+      S.text(stage, cx, 395, names[pegIndex], 'n-label');
+      peg.forEach((disk, level) => {
+        const width = 40 + disk * (180 / maxDisk);
+        const moved = state.moved && state.moved[0] === pegIndex && level === peg.length - 1;
+        S.el('rect', { x: cx - width / 2, y: 330 - level * 30, width, height: 26, rx: 5, fill: moved ? '#4f46e5' : `hsl(${(190 + disk * 38) % 360}, 75%, 72%)`, stroke: '#1e293b', 'stroke-width': 1 }, stage);
+        S.text(stage, cx, 344 - level * 30, disk, 'n-label', { style: `font-size:13px;fill:${moved ? '#fff' : '#1e293b'}` });
+      });
+    });
+    S.text(stage, 450, 60, `이동 횟수 ${state.moves} / ${2 ** state.n - 1}`, 'n-label');
+  }
+  if (state.calls) {
+    const nodes = state.calls;
+    const depthCount = {};
+    nodes.forEach((node) => { depthCount[node.depth] = (depthCount[node.depth] || 0) + 1; });
+    const maxDepth = Math.max(...nodes.map((node) => node.depth));
+    const where = {};
+    nodes.forEach((node) => { where[node.id] = [30 + (node.order + 0.5) * 840 / nodes.reduce((m, n) => Math.max(m, n.order + 1), 1), 40 + node.depth * Math.min(70, 360 / Math.max(maxDepth, 1))]; });
+    nodes.forEach((node) => { if (node.parent !== null) S.line(stage, ...where[node.parent], ...where[node.id], 'edge', 17); });
+    nodes.forEach((node) => S.node(stage, ...where[node.id], node.n, node.cls, 16, node.value === null ? null : `=${node.value}`));
+    S.text(stage, 450, 432, `함수 호출 횟수: ${nodes.length}`, 'caption', { style: 'font-size:14px;fill:#1e293b' });
+  }
+}
+
+function hanoiSteps(n) {
+  const pegs = [Array.from({ length: n }, (_, i) => n - i), [], []];
+  const stack = [];
+  const steps = [];
+  let moves = 0;
+  const names = ['A', 'B', 'C'];
+  const push = (msg, line, moved = null) => steps.push({ state: { pegs: snap(pegs), stack: stack.slice(), n, moves, moved }, line, msg });
+  push(`원판 ${n}개를 A 에서 C 로 옮긴다.`, -1);
+  const solve = (count, source, via, target) => {
+    stack.push(`hanoi(${count}, ${names[source]}, ${names[via]}, ${names[target]})`);
+    if (count === 0) { push('n = 0: 옮길 원판이 없으므로 바로 돌아간다(기저 사례).', [1, 2]); stack.pop(); return; }
+    push(`위의 ${count - 1}개를 ${names[via]} 로 먼저 옮긴다.`, 3);
+    solve(count - 1, source, target, via);
+    pegs[target].push(pegs[source].pop());
+    moves += 1;
+    push(`원판 ${count} 를 ${names[source]} -> ${names[target]} 로 옮긴다.`, 4, [target]);
+    push(`${names[via]} 에 있는 ${count - 1}개를 ${names[target]} 로 옮긴다.`, 5);
+    solve(count - 1, via, source, target);
+    stack.pop();
+  };
+  solve(n, 0, 1, 2);
+  push(`완료! 총 ${moves}번 이동 = 2^${n} - 1`, -1);
+  return steps;
+}
+
+function fibSteps(n, useMemo) {
+  const nodes = [];
+  const steps = [];
+  const stack = [];
+  const memo = {};
+  let order = 0;
+  const push = (msg, line) => steps.push({ state: { calls: snap(nodes), stack: stack.slice() }, line, msg });
+  const call = (k, parent, depth) => {
+    const node = { id: nodes.length, n: k, parent, depth, value: null, cls: 'is-current', order: 0 };
+    nodes.push(node);
+    stack.push(`fib(${k})`);
+    nodes.forEach((other) => { if (other !== node && other.cls === 'is-current') other.cls = 'is-visited'; });
+    push(`fib(${k}) 호출`, 0);
+    let result;
+    if (k < 2) { node.order = order++; result = k; push(`n < 2 이므로 ${k} 반환`, [1, 2]); }
+    else if (useMemo && memo[k] !== undefined) { node.order = order++; result = memo[k]; node.cls = 'is-compare'; push(`fib(${k}) 는 이미 계산했다. 저장된 값 ${result} 를 바로 반환`, 3); }
+    else {
+      const first = call(k - 1, node.id, depth + 1);
+      node.order = order++;              // 중위 순서로 가로 위치를 정한다
+      node.cls = 'is-current';
+      const second = call(k - 2, node.id, depth + 1);
+      node.cls = 'is-current';
+      result = first + second;
+      if (useMemo) memo[k] = result;
+      push(`fib(${k}) = ${first} + ${second} = ${result}`, 4);
+    }
+    node.value = result;
+    if (node.cls !== 'is-compare') node.cls = 'is-done';
+    stack.pop();
+    return result;
+  };
+  // 먼저 전체 트리를 만들어 중위 순서(order)를 정한 뒤 단계를 다시 만든다
+  call(n, null, 0);
+  const finalOrder = nodes.map((node) => node.order);
+  steps.forEach((step) => step.state.calls.forEach((node) => { node.order = finalOrder[node.id]; }));
+  const repeated = {};
+  nodes.forEach((node) => { repeated[node.n] = (repeated[node.n] || 0) + 1; });
+  push(`fib(${n}) = ${nodes[0].value}. 호출 ${nodes.length}번` + (useMemo ? '' : ` (fib(1) 만 ${repeated[1] || 0}번 호출됨)`), -1);
+  return steps;
+}
+
+function run() {
+  const n = Math.max(1, Math.min(mode === 'hanoi' ? 6 : 7, Math.trunc(Number(document.getElementById('count').value)) || 3));
+  player.setCode(MODES[mode].code);
+  document.getElementById('note').textContent = MODES[mode].note;
+  player.load(mode === 'hanoi' ? hanoiSteps(n) : fibSteps(n, document.getElementById('memo').checked));
+}
+const tabs = document.getElementById('tabs');
+Object.entries(MODES).forEach(([key, info]) => {
+  const button = document.createElement('button');
+  button.textContent = info.name;
+  button.addEventListener('click', () => {
+    mode = key;
+    [...tabs.children].forEach((tab) => tab.classList.toggle('on', tab === button));
+    document.getElementById('memoLabel').style.display = key === 'fib' ? 'inline' : 'none';
+    document.getElementById('count').value = key === 'fib' ? 5 : 3;
+    run();
+  });
+  if (key === mode) button.classList.add('on');
+  tabs.appendChild(button);
+});
+document.getElementById('run').addEventListener('click', run);
+document.getElementById('memo').addEventListener('change', run);
+run();
+</script>
+</body>
+</html>

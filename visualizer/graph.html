@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>그래프 알고리즘 시각화</title>
+<link rel="stylesheet" href="assets/viz.css">
+</head>
+<body>
+<header class="top"></header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <div class="layout">
+    <section class="card">
+      <div class="toolbar">
+        <label for="preset">그래프</label>
+        <select id="preset"></select>
+        <label for="start">시작 정점</label>
+        <input type="number" id="start" value="0" min="0">
+        <button class="primary" id="run">시작</button>
+      </div>
+      <div class="toolbar" id="customRow" style="display:none">
+        <input type="text" id="custom" style="min-width:420px" value="0-1:4, 0-2:1, 2-1:2, 1-3:5, 2-3:8, 3-4:3">
+        <label><input type="checkbox" id="directed"> 방향 그래프</label>
+      </div>
+      <svg class="stage" id="stage" viewBox="0 0 900 440"></svg>
+      <div id="controls"></div>
+      <div class="status" id="status"></div>
+      <div class="legend">
+        <span><i style="background:var(--accent)"></i>현재 정점</span>
+        <span><i style="background:var(--visited-bg);border:1px solid var(--visited)"></i>방문/발견</span>
+        <span><i style="background:var(--done-bg);border:1px solid var(--done)"></i>확정/완료</span>
+        <span><i style="background:var(--done)"></i>트리 간선</span>
+        <span><i style="background:var(--swap)"></i>버린 간선</span>
+      </div>
+    </section>
+    <aside>
+      <div class="card">
+        <h2>파이썬 코드</h2>
+        <pre class="code" id="code"></pre>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h2>자료구조 상태</h2>
+        <div id="panel"></div>
+      </div>
+    </aside>
+  </div>
+</main>
+<footer></footer>
+<script src="assets/viz.js"></script>
+<script>
+pageFrame('그래프 알고리즘', 'Part 8 그래프');
+
+// ---------------- 교재 예제 그래프 ----------------
+const PRESETS = {
+  dfs: {
+    name: '교재 8-1, 8-2 (DFS/BFS 예제, 무방향)', directed: false,
+    adj: [[2, 1], [3, 0], [3, 0], [9, 8, 2, 1], [5], [7, 6, 4], [7, 5], [6, 5], [3], [3]],
+    pos: [[170, 60], [90, 180], [250, 180], [170, 290], [90, 395], [520, 70], [610, 190], [700, 330], [520, 330], [250, 395]],
+  },
+  cc: {
+    name: '교재 8-3 (연결 성분, 무방향)', directed: false,
+    adj: [[3], [6, 10], [7, 11], [0, 6, 8], [13], [14], [1, 3, 8, 10, 11], [2, 11], [3, 6, 10, 12], [13], [1, 6, 8], [2, 6, 7], [8], [4, 9], [5]],
+    pos: [[60, 230], [330, 70], [610, 90], [170, 230], [720, 330], [860, 120], [330, 220], [610, 250], [250, 340], [860, 330], [430, 130], [470, 250], [130, 400], [790, 230], [860, 230]],
+  },
+  topo: {
+    name: '교재 8-4 (위상 정렬, 방향 그래프)', directed: true,
+    adj: [[1], [3, 4], [0, 1], [6], [5], [3, 7], [7], [8], []],
+    pos: [[180, 110], [290, 220], [70, 220], [520, 140], [400, 330], [520, 330], [650, 110], [740, 260], [850, 260]],
+  },
+  mst: {
+    name: '교재 8-5, 8-6 (최소 신장 트리, 가중치)', directed: false,
+    edges: [[0, 1, 9], [0, 2, 10], [1, 3, 10], [1, 4, 5], [1, 6, 3], [2, 3, 9], [2, 4, 7], [2, 5, 2], [3, 5, 4], [3, 6, 8], [4, 6, 1], [5, 6, 6]],
+    pos: [[80, 220], [250, 80], [250, 360], [760, 200], [400, 220], [600, 350], [520, 190]],
+  },
+  dijkstra: {
+    name: '교재 8-7 (다익스트라, 가중치)', directed: false,
+    edges: [[0, 1, 1], [0, 3, 2], [1, 2, 4], [1, 3, 3], [1, 4, 1], [1, 5, 6], [2, 5, 1], [2, 6, 1], [2, 7, 2], [3, 4, 5], [4, 6, 2], [5, 7, 9], [6, 7, 1]],
+    pos: [[70, 220], [230, 120], [470, 190], [230, 330], [420, 320], [600, 50], [620, 320], [800, 200]],
+  },
+  custom: { name: '직접 입력 (예: 0-1:4, 1-2, 2-0:3)', directed: false },
+};
+
+const ALGOS = {
+  dfs: { name: 'DFS 깊이 우선', code: [
+    'def dfs(vertex):',
+    '    visited[vertex] = True',
+    '    order.append(vertex)',
+    '    for neighbor in graph[vertex]:',
+    '        if not visited[neighbor]:',
+    '            dfs(neighbor)',
+    '',
+    'for start in range(N):',
+    '    if not visited[start]: dfs(start)'] },
+  bfs: { name: 'BFS 너비 우선', code: [
+    'def bfs(start):',
+    '    queue = deque([start])',
+    '    visited[start] = True',
+    '    while queue:',
+    '        vertex = queue.popleft()',
+    '        order.append(vertex)',
+    '        for neighbor in graph[vertex]:',
+    '            if not visited[neighbor]:',
+    '                visited[neighbor] = True',
+    '                queue.append(neighbor)'] },
+  cc: { name: '연결 성분', code: [
+    'components = []',
+    'for start in range(N):',
+    '    if not visited[start]:',
+    '        component = []',
+    '        dfs(start, component)',
+    '        components.append(component)'] },
+  topo: { name: '위상 정렬 (Kahn)', code: [
+    'indegree = 각 정점의 진입 차수',
+    'queue = deque(진입 차수가 0인 정점들)',
+    'while queue:',
+    '    vertex = queue.popleft()',
+    '    order.append(vertex)',
+    '    for neighbor in graph[vertex]:',
+    '        indegree[neighbor] -= 1',
+    '        if indegree[neighbor] == 0:',
+    '            queue.append(neighbor)',
+    'if len(order) < N: 사이클 존재'] },
+  kruskal: { name: '크러스컬 MST', code: [
+    'for u, v, weight in sorted(edges, key=가중치):',
+    '    if find(u) != find(v):      # 사이클이 생기지 않으면',
+    '        union(u, v)',
+    '        tree.append((u, v))',
+    '        total += weight',
+    '    # 같은 집합이면 버린다',
+    '    if len(tree) == N - 1: break'] },
+  prim: { name: '프림 MST', code: [
+    'dist = [INF] * N; dist[start] = 0',
+    'for _ in range(N):',
+    '    current = 트리 밖에서 dist 가 최소인 정점',
+    '    in_tree[current] = True',
+    '    for neighbor, weight in graph[current]:',
+    '        if not in_tree[neighbor] and \\',
+    '           weight < dist[neighbor]:',
+    '            dist[neighbor] = weight',
+    '            previous[neighbor] = current'] },
+  dijkstra: { name: '다익스트라 최단 경로', code: [
+    'dist = [INF] * N; dist[source] = 0',
+    'heap = [(0, source)]',
+    'while heap:',
+    '    cost, vertex = heappop(heap)',
+    '    if cost > dist[vertex]: continue   # 낡은 항목',
+    '    for neighbor, weight in graph[vertex]:',
+    '        if cost + weight < dist[neighbor]:   # 간선 완화',
+    '            dist[neighbor] = cost + weight',
+    '            heappush(heap, (dist[neighbor], neighbor))'] },
+};
+const DEFAULT_PRESET = { dfs: 'dfs', bfs: 'dfs', cc: 'cc', topo: 'topo', kruskal: 'mst', prim: 'mst', dijkstra: 'dijkstra' };
+
+let algo = 'dfs';
+const stage = document.getElementById('stage');
+const panel = document.getElementById('panel');
+let graph = null;
+
+const player = new Player({
+  controls: document.getElementById('controls'), code: document.getElementById('code'),
+  status: document.getElementById('status'), codeLines: ALGOS.dfs.code, render,
+});
+
+function edgeKey(u, v) { return graph.directed ? `${u}>${v}` : (u < v ? `${u}-${v}` : `${v}-${u}`); }
+
+function loadGraph(key) {
+  const preset = PRESETS[key];
+  let adj, edges, pos, directed = preset.directed;
+  if (key === 'custom') {
+    directed = document.getElementById('directed').checked;
+    edges = [];
+    let maxVertex = 0;
+    for (const token of document.getElementById('custom').value.split(',')) {
+      const match = token.trim().match(/^(\d+)\s*-\s*(\d+)\s*(?::\s*(-?\d+))?$/);
+      if (!match) continue;
+      const [u, v, w] = [Number(match[1]), Number(match[2]), match[3] === undefined ? 1 : Number(match[3])];
+      if (u > 25 || v > 25) continue;
+      edges.push([u, v, w]);
+      maxVertex = Math.max(maxVertex, u, v);
+    }
+    const count = edges.length ? maxVertex + 1 : 1;
+    adj = Array.from({ length: count }, () => []);
+    pos = springLayout(count, edges);
+  } else {
+    adj = preset.adj ? preset.adj.map((list) => list.slice()) : null;
+    edges = preset.edges ? preset.edges.map((edge) => edge.slice()) : [];
+    pos = preset.pos;
+  }
+  const count = adj ? adj.length : pos.length;
+  const weighted = Array.from({ length: count }, () => []);
+  if (adj && !edges.length) {
+    adj.forEach((list, u) => list.forEach((v) => { weighted[u].push([v, 1]); if (directed || u < v) edges.push([u, v, 1]); }));
+  } else {
+    for (const [u, v, w] of edges) { weighted[u].push([v, w]); if (!directed) weighted[v].push([u, w]); }
+  }
+  graph = { count, edges, adj: weighted, pos, directed, showWeights: !preset.adj };
+}
+
+function springLayout(count, edges) {
+  const points = Array.from({ length: count }, (_, i) => [450 + 170 * Math.cos(2 * Math.PI * i / count), 220 + 170 * Math.sin(2 * Math.PI * i / count)]);
+  for (let round = 0; round < 400; round++) {
+    const force = points.map(() => [0, 0]);
+    for (let a = 0; a < count; a++) for (let b = 0; b < count; b++) if (a !== b) {
+      const dx = points[a][0] - points[b][0], dy = points[a][1] - points[b][1];
+      const dist = Math.max(10, Math.hypot(dx, dy));
+      force[a][0] += dx / dist * 9000 / (dist * dist);
+      force[a][1] += dy / dist * 9000 / (dist * dist);
+    }
+    for (const [u, v] of edges) {
+      const dx = points[v][0] - points[u][0], dy = points[v][1] - points[u][1];
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      const pull = (dist - 140) * 0.02;
+      force[u][0] += dx / dist * pull; force[u][1] += dy / dist * pull;
+      force[v][0] -= dx / dist * pull; force[v][1] -= dy / dist * pull;
+    }
+    points.forEach((point, index) => {
+      point[0] = Math.min(860, Math.max(40, point[0] + Math.max(-8, Math.min(8, force[index][0]))));
+      point[1] = Math.min(400, Math.max(40, point[1] + Math.max(-8, Math.min(8, force[index][1]))));
+    });
+  }
+  return points;
+}
+
+function render(state) {
+  S.clear(stage);
+  if (!graph) return;
+  const drawn = new Set();
+  for (const [u, v, w] of graph.edges) {
+    const key = edgeKey(u, v);
+    if (drawn.has(key) && !graph.directed) continue;
+    drawn.add(key);
+    const [x1, y1] = graph.pos[u], [x2, y2] = graph.pos[v];
+    const cls = 'edge ' + ((state.edges && state.edges[key]) || '');
+    const arrow = graph.directed ? (cls.includes('done') ? 'arrow-done' : cls.includes('on') ? 'arrow-on' : cls.includes('bad') ? 'arrow-bad' : 'arrow') : null;
+    S.line(stage, x1, y1, x2, y2, cls, graph.directed ? 22 : 20, arrow);
+    if (graph.showWeights) S.text(stage, (x1 + x2) / 2, (y1 + y2) / 2, w, 'wlabel');
+  }
+  for (let vertex = 0; vertex < graph.count; vertex++) {
+    const [x, y] = graph.pos[vertex];
+    const cls = (state.nodes && state.nodes[vertex]) || '';
+    const sub = state.subs ? state.subs[vertex] : null;
+    S.node(stage, x, y, vertex, cls, 20, sub === undefined ? null : sub);
+  }
+  panel.innerHTML = state.panel || '';
+}
+
+function listHtml(title, items) {
+  return `<div style="margin-bottom:8px"><div class="note" style="margin:0">${title}</div><div class="panel-list">[${items.join(', ')}]</div></div>`;
+}
+function tableHtml(rows, header, marks = {}) {
+  let html = '<table class="mini"><tr><th></th>' + header.map((h) => `<th>${h}</th>`).join('') + '</tr>';
+  for (const [label, values] of rows) {
+    html += `<tr><th>${label}</th>` + values.map((value, index) => `<td class="${marks[index] || ''}">${value}</td>`).join('') + '</tr>';
+  }
+  return html + '</table>';
+}
+const fmt = (value) => (value === Infinity ? 'INF' : value === null ? '-' : value);
+
+function buildSteps(start) {
+  const N = graph.count;
+  const steps = [];
+  const nodes = {}, edges = {}, subs = {};
+  const push = (line, msg, panelHtml, extraNodes = {}) => {
+    steps.push({ state: { nodes: Object.assign(snap(nodes), extraNodes), edges: snap(edges), subs: snap(subs), panel: panelHtml }, line, msg });
+  };
+  if (start < 0 || start >= N) start = 0;
+
+  if (algo === 'dfs' || algo === 'cc') {
+    const visited = Array(N).fill(false);
+    const order = [];
+    const callStack = [];
+    const components = [];
+    let component = null;
+    const dfs = (vertex, parent) => {
+      visited[vertex] = true;
+      order.push(vertex);
+      if (component) component.push(vertex);
+      callStack.push(vertex);
+      nodes[vertex] = 'is-visited';
+      if (parent !== null) edges[edgeKey(parent, vertex)] = 'done';
+      subs[vertex] = algo === 'cc' ? `C${components.length + 1}` : `#${order.length}`;
+      push(algo === 'cc' ? 4 : [1, 2], `정점 <b>${vertex}</b> 방문.`, panelDfs(), { [vertex]: 'is-current' });
+      for (const [neighbor] of graph.adj[vertex]) {
+        const key = edgeKey(vertex, neighbor);
+        if (!visited[neighbor]) {
+          edges[key] = 'on';
+          push(algo === 'cc' ? 4 : [3, 4, 5], `${vertex}의 이웃 ${neighbor}은 아직 방문하지 않았으므로 더 깊이 들어간다.`, panelDfs(), { [vertex]: 'is-current' });
+          dfs(neighbor, vertex);
+          push(algo === 'cc' ? 4 : 3, `${neighbor}에서 돌아왔다(백트래킹). ${vertex}의 다음 이웃을 본다.`, panelDfs(), { [vertex]: 'is-current' });
+        } else if (edges[key] !== 'done') {
+          push(algo === 'cc' ? 4 : 4, `${vertex}의 이웃 ${neighbor}은 이미 방문했다.`, panelDfs(), { [vertex]: 'is-current', [neighbor]: 'is-compare' });
+        }
+      }
+      callStack.pop();
+      nodes[vertex] = 'is-done';
+    };
+    const panelDfs = () => listHtml('호출 스택 (아래 -> 위)', callStack) + listHtml('방문 순서', order) +
+      (algo === 'cc' ? components.map((c, i) => listHtml(`연결 성분 C${i + 1}`, c)).join('') : '');
+    const startOrder = algo === 'dfs' ? [start, ...Array.from({ length: N }, (_, i) => i).filter((i) => i !== start)] : Array.from({ length: N }, (_, i) => i);
+    push(algo === 'cc' ? 0 : 7, algo === 'cc' ? '방문하지 않은 정점에서 DFS 를 시작할 때마다 연결 성분이 하나 생긴다.' : `정점 ${start}부터 DFS 를 시작한다.`, panelDfs());
+    for (const vertex of startOrder) {
+      if (visited[vertex]) continue;
+      if (algo === 'cc') { component = []; components.push(component); }
+      push(algo === 'cc' ? [2, 3] : 8, `정점 ${vertex}은 방문하지 않았다. 여기서 새로 탐색을 시작한다.`, panelDfs(), { [vertex]: 'is-current' });
+      dfs(vertex, null);
+    }
+    push(algo === 'cc' ? 5 : -1, algo === 'cc' ? `연결 성분은 모두 ${components.length}개이다.` : `DFS 완료. 방문 순서: ${order.join(' ')}`, panelDfs());
+  } else if (algo === 'bfs') {
+    const visited = Array(N).fill(false);
+    const order = [];
+    const startOrder = [start, ...Array.from({ length: N }, (_, i) => i).filter((i) => i !== start)];
+    let queue = [];
+    const panelBfs = () => listHtml('큐 (front -> rear)', queue) + listHtml('방문 순서', order);
+    for (const source of startOrder) {
+      if (visited[source]) continue;
+      queue = [source];
+      visited[source] = true;
+      nodes[source] = 'is-visited';
+      subs[source] = 'd0';
+      const depth = { [source]: 0 };
+      push([1, 2], `정점 ${source}을 큐에 넣고 방문 표시한다.`, panelBfs());
+      while (queue.length) {
+        const vertex = queue.shift();
+        order.push(vertex);
+        push([4, 5], `큐에서 ${vertex}을 꺼낸다.`, panelBfs(), { [vertex]: 'is-current' });
+        for (const [neighbor] of graph.adj[vertex]) {
+          if (!visited[neighbor]) {
+            visited[neighbor] = true;
+            queue.push(neighbor);
+            depth[neighbor] = depth[vertex] + 1;
+            subs[neighbor] = `d${depth[neighbor]}`;
+            nodes[neighbor] = 'is-visited';
+            edges[edgeKey(vertex, neighbor)] = 'done';
+            push([7, 8, 9], `이웃 ${neighbor}을 발견: 방문 표시 후 큐에 넣는다. 거리 d = ${depth[neighbor]}`, panelBfs(), { [vertex]: 'is-current' });
+          }
+        }
+        nodes[vertex] = 'is-done';
+      }
+    }
+    push(-1, `BFS 완료. 방문 순서: ${order.join(' ')}. 정점 아래의 d 는 시작점으로부터의 간선 수(최단 거리)이다.`, panelBfs());
+  } else if (algo === 'topo') {
+    if (!graph.directed) return [{ state: {}, line: -1, msg: '위상 정렬은 방향 그래프에서만 할 수 있다. 교재 8-4 그래프를 고르거나 "방향 그래프"를 체크하자.' }];
+    const indegree = Array(N).fill(0);
+    graph.adj.forEach((list) => list.forEach(([v]) => { indegree[v] += 1; }));
+    const queue = [];
+    const order = [];
+    const panelTopo = () => tableHtml([['진입 차수', indegree]], Array.from({ length: N }, (_, i) => i)) + listHtml('큐', queue) + listHtml('위상 순서', order);
+    for (let v = 0; v < N; v++) subs[v] = `in ${indegree[v]}`;
+    push(0, '각 정점의 진입 차수(들어오는 간선 수)를 센다.', panelTopo());
+    for (let v = 0; v < N; v++) if (indegree[v] === 0) { queue.push(v); nodes[v] = 'is-visited'; }
+    push(1, `진입 차수가 0인 정점 [${queue.join(', ')}] 을 큐에 넣는다. 먼저 해야 할 일이 없는 정점들이다.`, panelTopo());
+    while (queue.length) {
+      const vertex = queue.shift();
+      order.push(vertex);
+      nodes[vertex] = 'is-done';
+      push([3, 4], `${vertex}을 꺼내 순서에 추가한다.`, panelTopo(), { [vertex]: 'is-current' });
+      for (const [neighbor] of graph.adj[vertex]) {
+        indegree[neighbor] -= 1;
+        subs[neighbor] = `in ${indegree[neighbor]}`;
+        edges[edgeKey(vertex, neighbor)] = 'dim';
+        if (indegree[neighbor] === 0) { queue.push(neighbor); nodes[neighbor] = 'is-visited'; }
+        push(indegree[neighbor] === 0 ? [6, 7, 8] : 6, `간선 ${vertex} -> ${neighbor} 제거: ${neighbor}의 진입 차수 ${indegree[neighbor]}` + (indegree[neighbor] === 0 ? ' (0이 되어 큐에 넣는다)' : ''), panelTopo(), { [vertex]: 'is-current' });
+      }
+    }
+    push(9, order.length === N ? `위상 순서: ${order.join(' -> ')}` : '모든 정점을 꺼내지 못했다. 사이클이 있다.', panelTopo());
+  } else if (algo === 'kruskal') {
+    if (graph.directed) return [{ state: {}, line: -1, msg: '최소 신장 트리는 무방향 그래프에서 정의한다.' }];
+    const sorted = graph.edges.map((edge, index) => [...edge, index]).sort((a, b) => a[2] - b[2] || a[3] - b[3]);
+    const parent = Array.from({ length: N }, (_, i) => i);
+    const find = (v) => { while (parent[v] !== v) { parent[v] = parent[parent[v]]; v = parent[v]; } return v; };
+    let total = 0, used = 0;
+    const panelK = (current) => tableHtml([['parent', parent]], Array.from({ length: N }, (_, i) => i)) +
+      '<div class="note">가중치 순 간선</div><div class="panel-list">' + sorted.map(([u, v, w], i) => (i === current ? `<b>(${u},${v}):${w}</b>` : `(${u},${v}):${w}`)).join(' ') + '</div>' +
+      `<p class="note">트리 간선 ${used}개, 가중치 합 ${total}</p>`;
+    push(0, '간선을 가중치가 작은 순서로 정렬한다.', panelK(-1));
+    for (let i = 0; i < sorted.length; i++) {
+      const [u, v, w] = sorted[i];
+      const key = edgeKey(u, v);
+      edges[key] = 'on';
+      const [ru, rv] = [find(u), find(v)];
+      push(1, `간선 (${u}, ${v}) 가중치 ${w}: find(${u}) = ${ru}, find(${v}) = ${rv}`, panelK(i), { [u]: 'is-compare', [v]: 'is-compare' });
+      if (ru !== rv) {
+        parent[rv] = ru;
+        total += w; used += 1;
+        edges[key] = 'done';
+        nodes[u] = nodes[v] = 'is-done';
+        push([2, 3, 4], `대표가 다르므로 사이클이 생기지 않는다. 트리에 넣고 두 집합을 합친다.`, panelK(i));
+      } else {
+        edges[key] = 'bad';
+        push(5, `대표가 같다. 이미 연결되어 있으므로 이 간선을 넣으면 사이클이 생긴다. 버린다.`, panelK(i));
+      }
+      if (used === N - 1) break;
+    }
+    push(6, `최소 신장 트리 완성: 가중치 합 ${total}` + (used < N - 1 ? ' (그래프가 연결되어 있지 않아 신장 숲이 되었다)' : ''), panelK(-1));
+  } else if (algo === 'prim') {
+    if (graph.directed) return [{ state: {}, line: -1, msg: '최소 신장 트리는 무방향 그래프에서 정의한다.' }];
+    const dist = Array(N).fill(Infinity), previous = Array(N).fill(null), inTree = Array(N).fill(false);
+    dist[start] = 0;
+    const panelP = (marks = {}) => tableHtml([['dist', dist.map(fmt)], ['previous', previous.map(fmt)]], Array.from({ length: N }, (_, i) => i), marks);
+    const updateSubs = () => { for (let v = 0; v < N; v++) subs[v] = fmt(dist[v]); };
+    updateSubs();
+    push(0, `시작 정점 ${start}의 dist 를 0, 나머지는 무한대(INF)로 둔다. dist[v] 는 '트리에서 v 로 가는 가장 가벼운 간선'이다.`, panelP());
+    for (let round = 0; round < N; round++) {
+      let current = -1;
+      for (let v = 0; v < N; v++) if (!inTree[v] && dist[v] < (current < 0 ? Infinity : dist[current])) current = v;
+      if (current < 0) { push(2, '더 이상 트리에 이어지는 정점이 없다.', panelP()); break; }
+      inTree[current] = true;
+      nodes[current] = 'is-done';
+      if (previous[current] !== null) edges[edgeKey(previous[current], current)] = 'done';
+      push([2, 3], `트리 밖 정점 중 dist 가 가장 작은 ${current} (dist ${fmt(dist[current])}) 을 트리에 넣는다.`, panelP({ [current]: 'done' }), { [current]: 'is-current' });
+      for (const [neighbor, weight] of graph.adj[current]) {
+        if (inTree[neighbor]) continue;
+        const key = edgeKey(current, neighbor);
+        if (weight < dist[neighbor]) {
+          if (previous[neighbor] !== null && edges[edgeKey(previous[neighbor], neighbor)] === 'on') edges[edgeKey(previous[neighbor], neighbor)] = '';
+          dist[neighbor] = weight; previous[neighbor] = current;
+          edges[key] = 'on';
+          nodes[neighbor] = 'is-visited';
+          updateSubs();
+          push([5, 6, 7, 8], `간선 (${current}, ${neighbor}) 가중치 ${weight} 가 더 가벼우므로 dist[${neighbor}] = ${weight} 로 갱신`, panelP({ [neighbor]: 'hl' }), { [current]: 'is-current' });
+        } else {
+          push([5, 6], `간선 (${current}, ${neighbor}) 가중치 ${weight} 는 기존 dist[${neighbor}] = ${fmt(dist[neighbor])} 보다 가볍지 않다.`, panelP(), { [current]: 'is-current', [neighbor]: 'is-compare' });
+        }
+      }
+    }
+    const total = dist.reduce((sum, value, v) => sum + (inTree[v] ? value : 0), 0);
+    push(-1, `최소 신장 트리 완성: 가중치 합 ${total}`, panelP());
+  } else if (algo === 'dijkstra') {
+    if (graph.edges.some(([, , w]) => w < 0)) return [{ state: {}, line: -1, msg: '음수 가중치 간선이 있으면 다익스트라를 쓸 수 없다.' }];
+    const dist = Array(N).fill(Infinity), previous = Array(N).fill(null);
+    dist[start] = 0;
+    let heap = [[0, start]];
+    const panelD = (marks = {}) => tableHtml([['dist', dist.map(fmt)], ['previous', previous.map(fmt)]], Array.from({ length: N }, (_, i) => i), marks) +
+      listHtml('우선순위 큐 (거리, 정점)', heap.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([c, v]) => `(${c},${v})`));
+    const updateSubs = () => { for (let v = 0; v < N; v++) subs[v] = fmt(dist[v]); };
+    updateSubs();
+    push([0, 1], `출발점 ${start}의 거리를 0 으로 두고 우선순위 큐에 넣는다.`, panelD());
+    const done = Array(N).fill(false);
+    while (heap.length) {
+      heap.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const [cost, vertex] = heap.shift();
+      if (cost > dist[vertex]) {
+        push(4, `(${cost}, ${vertex}) 은 낡은 항목이다. dist[${vertex}] = ${dist[vertex]} 이 더 작으므로 건너뛴다.`, panelD(), { [vertex]: 'is-compare' });
+        continue;
+      }
+      done[vertex] = true;
+      nodes[vertex] = 'is-done';
+      if (previous[vertex] !== null) edges[edgeKey(previous[vertex], vertex)] = 'done';
+      push(3, `가장 가까운 정점 ${vertex} (거리 ${cost}) 를 꺼낸다. 이 거리는 확정이다.`, panelD({ [vertex]: 'done' }), { [vertex]: 'is-current' });
+      for (const [neighbor, weight] of graph.adj[vertex]) {
+        if (done[neighbor]) continue;
+        if (cost + weight < dist[neighbor]) {
+          if (previous[neighbor] !== null && edges[edgeKey(previous[neighbor], neighbor)] === 'on') edges[edgeKey(previous[neighbor], neighbor)] = '';
+          dist[neighbor] = cost + weight; previous[neighbor] = vertex;
+          heap.push([dist[neighbor], neighbor]);
+          edges[edgeKey(vertex, neighbor)] = 'on';
+          nodes[neighbor] = 'is-visited';
+          updateSubs();
+          push([6, 7, 8], `간선 완화: ${cost} + ${weight} = ${dist[neighbor]} < 기존 거리이므로 dist[${neighbor}] 갱신`, panelD({ [neighbor]: 'hl' }), { [vertex]: 'is-current' });
+        } else {
+          push(6, `${cost} + ${weight} = ${cost + weight} 은 dist[${neighbor}] = ${fmt(dist[neighbor])} 보다 작지 않다.`, panelD(), { [vertex]: 'is-current', [neighbor]: 'is-compare' });
+        }
+      }
+    }
+    push(-1, `완료. 정점 아래 숫자가 ${start}에서의 최단 거리, 초록 간선이 최단 경로 트리이다.`, panelD());
+  }
+  return steps;
+}
+
+function run() {
+  const key = document.getElementById('preset').value;
+  document.getElementById('customRow').style.display = key === 'custom' ? 'flex' : 'none';
+  loadGraph(key);
+  player.setCode(ALGOS[algo].code);
+  player.load(buildSteps(Number(document.getElementById('start').value)));
+}
+
+const presetSelect = document.getElementById('preset');
+Object.entries(PRESETS).forEach(([key, preset]) => {
+  const option = document.createElement('option');
+  option.value = key; option.textContent = preset.name;
+  presetSelect.appendChild(option);
+});
+const tabs = document.getElementById('tabs');
+Object.entries(ALGOS).forEach(([key, info]) => {
+  const button = document.createElement('button');
+  button.textContent = info.name;
+  button.addEventListener('click', () => {
+    algo = key;
+    [...tabs.children].forEach((tab) => tab.classList.toggle('on', tab === button));
+    presetSelect.value = DEFAULT_PRESET[key];
+    run();
+  });
+  if (key === algo) button.classList.add('on');
+  tabs.appendChild(button);
+});
+presetSelect.value = 'dfs';
+presetSelect.addEventListener('change', run);
+document.getElementById('run').addEventListener('click', run);
+document.getElementById('directed').addEventListener('change', run);
+run();
+</script>
+</body>
+</html>

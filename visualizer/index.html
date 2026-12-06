@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시각화 실습실 - 파이썬으로 배우는 자료구조와 알고리즘 이야기</title>
+<link rel="stylesheet" href="assets/viz.css">
+</head>
+<body>
+<header class="top hub-hero">
+  <div class="bar">
+    <a class="brand" href="../index.html">파이썬으로 배우는 자료구조와 알고리즘 이야기</a>
+    <nav aria-label="바로 가기">
+      <a href="https://github.com/nabilera1/DSA-in-Python">GitHub 저장소</a>
+      <a href="../index.html">책 첫 화면</a>
+    </nav>
+  </div>
+  <div class="hero">
+    <span class="chip">단계별 시각화 실습실</span>
+    <h1>눈으로 보면서 이해하는 자료구조와 알고리즘</h1>
+    <p class="lead">코드가 한 줄씩 실행될 때 데이터가 어떻게 움직이는지 그림으로 따라가 봅니다. 설치할 것은 없습니다. 아래 카드를 누르면 바로 시작합니다.</p>
+  </div>
+</header>
+<main>
+  <h2 class="section-title">처음이라면 이렇게 사용하세요</h2>
+  <div class="start">
+    <div class="step"><b>1</b><h3>배울 주제를 고릅니다</h3><p>책에서 지금 배우는 단원(Part)과 같은 카드를 누르세요. 각 화면 위쪽 메뉴로 다른 주제로도 옮겨 갈 수 있어요.</p></div>
+    <div class="step"><b>2</b><h3>시작 버튼을 누릅니다</h3><p>책에 나온 예제 값이 미리 들어 있습니다. 색이 칠해진 버튼을 누르면 단계가 준비됩니다.</p></div>
+    <div class="step"><b>3</b><h3>한 단계씩 넘깁니다</h3><p><strong>다음</strong> 버튼이나 키보드 오른쪽 화살표를 누르세요. 아래 설명과 오른쪽 코드의 강조된 줄을 함께 봅니다.</p></div>
+  </div>
+
+  <h2 class="section-title">색의 약속 <small>모든 화면에서 같은 뜻입니다</small></h2>
+  <div class="color-key">
+    <span><i style="background:var(--accent)"></i>지금 처리 중</span>
+    <span><i style="background:var(--compare-bg);border:2px solid var(--compare)"></i>비교하는 중</span>
+    <span><i style="background:var(--swap-bg);border:2px solid var(--swap)"></i>바꾸거나 지우는 중</span>
+    <span><i style="background:var(--done-bg);border:2px solid var(--done)"></i>자리 확정 / 완료</span>
+    <span><i style="background:var(--visited-bg);border:2px solid var(--visited)"></i>이미 방문함</span>
+    <span><i style="background:var(--pivot)"></i>기준값(피벗)</span>
+  </div>
+
+  <h2 class="section-title">주제 고르기 <small>9개 화면</small></h2>
+  <div class="hub">
+    <a class="item" href="recursion.html" style="--c:#4f46e5;--c2:#7c3aed">
+      <div class="thumb"><svg viewBox="0 0 300 116" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round">
+        <path d="M60 98h60M150 98h60M240 98h40" opacity=".5"/><path d="M90 30v68M180 30v68" opacity=".5"/>
+        <rect x="62" y="80" width="56" height="12" rx="6" fill="#fff" fill-opacity=".9" stroke="none"/>
+        <rect x="70" y="66" width="40" height="12" rx="6" fill="#fff" fill-opacity=".7" stroke="none"/>
+        <rect x="78" y="52" width="24" height="12" rx="6" fill="#fff" fill-opacity=".5" stroke="none"/>
+        <path d="M118 46c20-24 44-24 62 0" stroke-dasharray="5 6"/></svg></div>
+      <div class="body"><span class="no">PART 1 &middot; 준비</span><h3>순환(재귀)</h3>
+      <p>하노이 탑의 호출 스택, 피보나치 호출 트리와 메모이제이션</p><span class="go">시작하기 &rarr;</span></div>
+    </a>
+    <a class="item" href="linked-list.html" style="--c:#0284c7;--c2:#0891b2">
+      <div class="thumb"><svg viewBox="0 0 300 116" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round">
+        <rect x="30" y="40" width="56" height="36" rx="8"/><rect x="122" y="40" width="56" height="36" rx="8"/><rect x="214" y="40" width="56" height="36" rx="8"/>
+        <path d="M86 58h30M178 58h30"/><path d="M110 52l6 6-6 6M202 52l6 6-6 6"/></svg></div>
+      <div class="body"><span class="no">PART 2 &middot; 연결 리스트</span><h3>연결 리스트</h3>
+      <p>insert_after, delete_after 에서 링크가 바뀌는 순서, 원형 리스트와 요세푸스 문제</p><span class="go">시작하기 &rarr;</span></div>
+    </a>
+    <a class="item" href="stack-queue.html" style="--c:#0d9488;--c2:#059669">
+      <div class="thumb"><svg viewBox="0 0 300 116" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round">
+        <path d="M50 20v80h60V20" opacity=".7"/><rect x="58" y="78" width="44" height="16" rx="4" fill="#fff" fill-opacity=".85" stroke="none"/>
+        <rect x="58" y="58" width="44" height="16" rx="4" fill="#fff" fill-opacity=".6" stroke="none"/>
+        <path d="M150 40h120M150 80h120" opacity=".7"/><rect x="170" y="48" width="26" height="24" rx="4" fill="#fff" fill-opacity=".85" stroke="none"/>
+        <rect x="204" y="48" width="26" height="24" rx="4" fill="#fff" fill-opacity=".6" stroke="none"/></svg></div>
+      <div class="body"><span class="no">PART 3 &middot; 스택과 큐</span><h3>스택과 큐</h3>
+      <p>push/pop, add/remove, 괄호 검사, 중위-후위 변환, 후위 표기식 계산</p><span class="go">시작하기 &rarr;</span></div>
+    </a>
+    <a class="item" href="tree.html" style="--c:#16a34a;--c2:#0d9488">
+      <div class="thumb"><svg viewBox="0 0 300 116" fill="none" stroke="#fff" stroke-width="3">
+        <path d="M150 26L100 62M150 26l50 36M100 62l-26 34M100 62l26 34M200 62l26 34" opacity=".6"/>
+        <circle cx="150" cy="26" r="11" fill="#fff"/><circle cx="100" cy="62" r="11" fill="#fff" fill-opacity=".7"/><circle cx="200" cy="62" r="11"/>
+        <circle cx="74" cy="96" r="9"/><circle cx="126" cy="96" r="9"/><circle cx="226" cy="96" r="9"/></svg></div>
+      <div class="body"><span class="no">PART 4 &middot; 트리</span><h3>이진 트리 순회</h3>
+      <p>전위, 중위, 후위, 레벨 순회와 호출 스택, 교재 섬 관광 예제</p><span class="go">시작하기 &rarr;</span></div>
+    </a>
+    <a class="item" href="heap.html" style="--c:#16a34a;--c2:#0d9488">
+      <div class="thumb"><svg viewBox="0 0 300 116" fill="none" stroke="#fff" stroke-width="3">
+        <path d="M110 30L80 66M110 30l30 36" opacity=".6"/><circle cx="110" cy="30" r="12" fill="#fff"/><circle cx="80" cy="66" r="11"/><circle cx="140" cy="66" r="11"/>
+        <rect x="180" y="52" width="24" height="24" rx="4" fill="#fff" stroke="none"/><rect x="206" y="52" width="24" height="24" rx="4"/><rect x="232" y="52" width="24" height="24" rx="4"/>
+        <path d="M140 54v-16M134 44l6-6 6 6"/></svg></div>
+      <div class="body"><span class="no">PART 4 &middot; 트리</span><h3>이진 힙</h3>
+      <p>create_heap, insert(upheap), delete_min(downheap)을 트리와 리스트로 동시에</p><span class="go">시작하기 &rarr;</span></div>
+    </a>
+    <a class="item" href="bst-avl.html" style="--c:#ea580c;--c2:#db2777">
+      <div class="thumb"><svg viewBox="0 0 300 116" fill="none" stroke="#fff" stroke-width="3">
+        <path d="M60 22l30 34 30 34" opacity=".6"/><circle cx="60" cy="22" r="10"/><circle cx="90" cy="56" r="10"/><circle cx="120" cy="90" r="10" fill="#fff"/>
+        <path d="M150 56h30M172 48l8 8-8 8"/>
+        <path d="M240 34l-30 46M240 34l30 46" opacity=".6"/><circle cx="240" cy="34" r="11" fill="#fff"/><circle cx="210" cy="80" r="10"/><circle cx="270" cy="80" r="10"/></svg></div>
+      <div class="body"><span class="no">PART 5 &middot; 탐색 트리</span><h3>이진 탐색 트리와 AVL 트리</h3>
+      <p>삽입, 삭제의 세 가지 경우, LL/LR/RR/RL 회전, 치우친 트리와 균형 트리 비교</p><span class="go">시작하기 &rarr;</span></div>
+    </a>
+    <a class="item" href="hashing.html" style="--c:#db2777;--c2:#9333ea">
+      <div class="thumb"><svg viewBox="0 0 300 116" fill="none" stroke="#fff" stroke-width="3">
+        <rect x="40" y="44" width="30" height="30" rx="5"/><rect x="74" y="44" width="30" height="30" rx="5" fill="#fff"/><rect x="108" y="44" width="30" height="30" rx="5" fill="#fff" fill-opacity=".55"/>
+        <rect x="142" y="44" width="30" height="30" rx="5"/><rect x="176" y="44" width="30" height="30" rx="5"/><rect x="210" y="44" width="30" height="30" rx="5"/><rect x="244" y="44" width="30" height="30" rx="5"/>
+        <path d="M89 36c8-18 22-18 34 0" stroke-dasharray="4 5"/><path d="M118 30l5 6-7 2"/></svg></div>
+      <div class="body"><span class="no">PART 6 &middot; 해시 테이블</span><h3>해시 테이블</h3>
+      <p>선형 조사, 이차 조사, 이중 해싱, 체이닝, 삭제 표시가 필요한 이유</p><span class="go">시작하기 &rarr;</span></div>
+    </a>
+    <a class="item" href="sorting.html" style="--c:#7c3aed;--c2:#4f46e5">
+      <div class="thumb"><svg viewBox="0 0 300 116" stroke="none" fill="#fff">
+        <rect x="50" y="76" width="18" height="24" rx="3" fill-opacity=".9"/><rect x="74" y="64" width="18" height="36" rx="3" fill-opacity=".9"/>
+        <rect x="98" y="52" width="18" height="48" rx="3" fill-opacity=".9"/><rect x="122" y="40" width="18" height="60" rx="3" fill-opacity=".9"/>
+        <rect x="160" y="30" width="18" height="70" rx="3" fill-opacity=".45"/><rect x="184" y="70" width="18" height="30" rx="3" fill-opacity=".45"/>
+        <rect x="208" y="46" width="18" height="54" rx="3" fill-opacity=".45"/><rect x="232" y="60" width="18" height="40" rx="3" fill-opacity=".45"/></svg></div>
+      <div class="body"><span class="no">PART 7 &middot; 정렬</span><h3>정렬</h3>
+      <p>선택, 삽입, 쉘, 힙, 합병, 퀵, 기수 정렬과 비교 횟수 측정</p><span class="go">시작하기 &rarr;</span></div>
+    </a>
+    <a class="item" href="graph.html" style="--c:#dc2626;--c2:#ea580c">
+      <div class="thumb"><svg viewBox="0 0 300 116" fill="none" stroke="#fff" stroke-width="3">
+        <path d="M70 30l70 10M70 30l20 60M140 40l-50 50M140 40l80 -6M140 40l60 50M90 90l110 0M220 34l-20 56" opacity=".55"/>
+        <path d="M70 30l70 10 60 50" stroke-width="5"/>
+        <circle cx="70" cy="30" r="10" fill="#fff"/><circle cx="140" cy="40" r="10" fill="#fff"/><circle cx="90" cy="90" r="10"/><circle cx="220" cy="34" r="10"/><circle cx="200" cy="90" r="10" fill="#fff"/></svg></div>
+      <div class="body"><span class="no">PART 8 &middot; 그래프</span><h3>그래프</h3>
+      <p>DFS, BFS, 연결 성분, 위상 정렬, 크러스컬, 프림, 다익스트라</p><span class="go">시작하기 &rarr;</span></div>
+    </a>
+  </div>
+
+  <h2 class="section-title">함께 보면 좋은 자료</h2>
+  <div class="links">
+    <a href="../index.html">책 첫 화면</a>
+    <a href="https://github.com/nabilera1/DSA-in-Python">GitHub 저장소 (본문, 코드, 노트북)</a>
+    <a href="https://github.com/nabilera1/DSA-in-Python/archive/refs/heads/main.zip">전체 자료 한 번에 내려받기 (ZIP)</a>
+  </div>
+
+  <p class="note" style="margin-top:28px">
+    시각화 아이디어는 VisuAlgo(visualgo.net, Steven Halim, 싱가포르 국립대)에서 영감을 받았으며, 화면과 코드는 이 교재를 위해 새로 만들었습니다.
+    인터넷 연결 없이 파일을 내려받아 브라우저로 열어도 동작합니다.
+  </p>
+</main>
+<footer>파이썬으로 배우는 자료구조와 알고리즘 이야기 &middot; 단계별 시각화 실습실</footer>
+</body>
+</html>

@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>정렬 시각화</title>
+<link rel="stylesheet" href="assets/viz.css">
+</head>
+<body>
+<header class="top"></header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <div class="layout">
+    <section class="card">
+      <div class="toolbar">
+        <label for="input">데이터</label>
+        <input type="text" id="input" value="54, 88, 77, 26, 93, 17, 49, 10, 17, 77, 11, 31, 22, 44, 17, 20">
+        <button id="random">무작위</button>
+        <button id="sorted">정렬된 입력</button>
+        <button id="reversed">역순 입력</button>
+        <button class="primary" id="run">시작</button>
+      </div>
+      <svg class="stage" id="stage" viewBox="0 0 900 440"></svg>
+      <div id="controls"></div>
+      <div class="status" id="status"></div>
+      <div class="legend">
+        <span><i style="background:var(--compare)"></i>비교 중</span>
+        <span><i style="background:var(--swap)"></i>교환/이동</span>
+        <span><i style="background:var(--accent)"></i>현재 위치</span>
+        <span><i style="background:var(--pivot)"></i>피벗</span>
+        <span><i style="background:var(--done)"></i>제자리 확정</span>
+      </div>
+    </section>
+    <aside>
+      <div class="card">
+        <h2>파이썬 코드</h2>
+        <pre class="code" id="code"></pre>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h2>통계</h2>
+        <dl class="kv" id="stats"></dl>
+        <p class="note" id="note"></p>
+      </div>
+    </aside>
+  </div>
+</main>
+<footer></footer>
+<script src="assets/viz.js"></script>
+<script>
+pageFrame('정렬 알고리즘', 'Part 7 정렬');
+
+const CODE = {
+  selection: [
+    'def selection_sort(values):',
+    '    for front in range(len(values) - 1):',
+    '        min_index = front',
+    '        for scan in range(front + 1, len(values)):',
+    '            if values[scan] < values[min_index]:',
+    '                min_index = scan',
+    '        values[front], values[min_index] = \\',
+    '            values[min_index], values[front]',
+  ],
+  insertion: [
+    'def insertion_sort(values):',
+    '    for current in range(1, len(values)):',
+    '        position = current',
+    '        while position > 0 and \\',
+    '              values[position-1] > values[position]:',
+    '            swap(values, position-1, position)',
+    '            position -= 1',
+  ],
+  shell: [
+    'def shell_sort(values):',
+    '    gap = 1',
+    '    while gap < len(values) // 3: gap = 3*gap + 1',
+    '    while gap >= 1:',
+    '        for current in range(gap, len(values)):',
+    '            position = current',
+    '            while position >= gap and \\',
+    '                  values[position] < values[position-gap]:',
+    '                swap(values, position, position-gap)',
+    '                position -= gap',
+    '        gap //= 3',
+  ],
+  heap: [
+    'def heap_sort(values):         # 0번부터 저장',
+    '    for index in range(n//2 - 1, -1, -1):',
+    '        downheap(values, index, n)   # 최대 힙 만들기',
+    '    for last in range(n - 1, 0, -1):',
+    '        swap(values, 0, last)        # 최댓값을 뒤로',
+    '        downheap(values, 0, last)',
+    '',
+    'def downheap(values, index, size):',
+    '    while 2*index + 1 < size:',
+    '        child = 더 큰 자식',
+    '        if values[index] >= values[child]: break',
+    '        swap(values, index, child); index = child',
+  ],
+  merge: [
+    'def merge_sort(values, low, high):',
+    '    if high <= low: return',
+    '    mid = (low + high) // 2',
+    '    merge_sort(values, low, mid)',
+    '    merge_sort(values, mid + 1, high)',
+    '    merge(values, low, mid, high)',
+    '',
+    'def merge(values, low, mid, high):',
+    '    # 두 줄의 맨 앞끼리 비교해 작은 것을 보조 리스트로',
+    '    # 같으면 왼쪽 먼저 -> 안정 정렬',
+    '    # 보조 리스트를 values[low..high] 로 복사',
+  ],
+  quick: [
+    'def quick_sort(values, low, high):',
+    '    if low < high:',
+    '        pivot = partition(values, low, high)',
+    '        quick_sort(values, low, pivot - 1)',
+    '        quick_sort(values, pivot + 1, high)',
+    '',
+    'def partition(values, pivot, high):',
+    '    left, right = pivot + 1, high',
+    '    while True:',
+    '        while left < high and values[left] < values[pivot]: left += 1',
+    '        while right > pivot and values[right] > values[pivot]: right -= 1',
+    '        if right <= left: break',
+    '        swap(values, left, right); left += 1; right -= 1',
+    '    swap(values, pivot, right)',
+    '    return right',
+  ],
+  radix: [
+    'def lsd_sort(values, digits):',
+    '    for place in [1, 10, 100, ...]:      # 일의 자리부터',
+    '        buckets = [[] for _ in range(10)]',
+    '        for value in values:',
+    '            buckets[value // place % 10].append(value)',
+    '        values = [v for bucket in buckets for v in bucket]',
+    '    # 각 자리 정렬이 안정적이어야 앞 단계 순서가 보존된다',
+  ],
+};
+const NAMES = { selection: '선택 정렬', insertion: '삽입 정렬', shell: '쉘 정렬', heap: '힙 정렬', merge: '합병 정렬', quick: '퀵 정렬', radix: '기수(LSD) 정렬' };
+const NOTES = {
+  selection: '비교 N(N-1)/2번은 입력과 상관없이 항상 같다. 교환은 최대 N-1번이다. 불안정 정렬.',
+  insertion: '이미 정렬된 입력에서는 각 원소가 한 번만 비교하므로 O(N)이다. "정렬된 입력" 버튼으로 확인해 보자.',
+  shell: '간격(gap)을 3h+1 수열로 줄여 가며 삽입 정렬을 한다. 먼 거리의 원소를 한 번에 옮길 수 있다.',
+  heap: '최대 힙을 만든 뒤 루트(최댓값)를 맨 뒤로 보내고 힙 크기를 줄인다. 이 화면은 0번 인덱스부터 저장한다.',
+  merge: '항상 반으로 나누므로 높이가 log N인 분할 트리가 생긴다. 각 층에서 합병하는 데 O(N)이 든다.',
+  quick: '맨 앞 원소를 피벗으로 쓴다. "정렬된 입력"이면 분할이 한쪽으로만 일어나 최악의 O(N^2)이 된다.',
+  radix: '비교를 하지 않는다. 0 이상의 정수만 입력할 수 있다. 각 자리를 안정적으로 분배해야 한다.',
+};
+
+let algorithm = 'selection';
+const stage = document.getElementById('stage');
+const player = new Player({
+  controls: document.getElementById('controls'),
+  code: document.getElementById('code'),
+  status: document.getElementById('status'),
+  codeLines: CODE.selection,
+  render,
+});
+
+function render(state) {
+  S.clear(stage);
+  if (!state.values) return;
+  const values = state.values;
+  const count = values.length;
+  const maxValue = Math.max(1, ...values.map(Math.abs));
+  const width = 860 / Math.max(count, 1);
+  const baseY = state.buckets ? 250 : 370;
+  const height = state.buckets ? 200 : 320;
+  values.forEach((value, index) => {
+    const barHeight = Math.max(4, Math.abs(value) / maxValue * height);
+    const x = 20 + index * width;
+    const cls = 'bar ' + (state.marks && state.marks[index] ? state.marks[index] : '');
+    S.el('rect', { x: x + 2, y: baseY - barHeight, width: Math.max(2, width - 4), height: barHeight, class: cls, rx: 2 }, stage);
+    if (count <= 32) S.text(stage, x + width / 2, baseY + 18, value, 'bar-label');
+    if (count <= 32) S.text(stage, x + width / 2, baseY + 34, index, 'caption');
+  });
+  if (state.range) {
+    const [low, high] = state.range;
+    S.el('rect', { x: 20 + low * width, y: 28, width: (high - low + 1) * width, height: 6, fill: '#c7d2fe', rx: 3 }, stage);
+    S.text(stage, 20 + (low + high + 1) / 2 * width, 20, state.rangeLabel || '', 'caption');
+  }
+  if (state.pointers) {
+    // 같은 칸을 가리키는 이름은 쉼표로 묶어 겹치지 않게 한다
+    const namesAt = {};
+    for (const [name, index] of Object.entries(state.pointers)) {
+      if (index === null || index === undefined || index < 0 || index >= count) continue;
+      (namesAt[index] = namesAt[index] || []).push(name);
+    }
+    for (const [index, names] of Object.entries(namesAt)) {
+      S.text(stage, 20 + Number(index) * width + width / 2, baseY + 52, names.join(','), 'pointer');
+    }
+  }
+  if (state.buckets) {
+    state.buckets.forEach((bucket, digit) => {
+      const x = 20 + digit * 86;
+      S.el('rect', { x, y: 330, width: 80, height: 100, fill: digit === state.activeBucket ? '#e0e7ff' : '#f1f5f9', stroke: '#cbd5e1', rx: 4 }, stage);
+      S.text(stage, x + 40, 346, `버킷 ${digit}`, 'caption');
+      S.text(stage, x + 40, 368, bucket.slice(0, 4).join(' '), 'bar-label');
+      if (bucket.length > 4) S.text(stage, x + 40, 388, bucket.slice(4, 8).join(' '), 'bar-label');
+    });
+  }
+  const stats = document.getElementById('stats');
+  stats.innerHTML = `<dt>알고리즘</dt><dd>${NAMES[algorithm]}</dd><dt>원소 수</dt><dd>${count}</dd>` +
+    `<dt>비교 횟수</dt><dd>${state.compares || 0}</dd><dt>교환/이동</dt><dd>${state.moves || 0}</dd>`;
+}
+
+function buildSteps(input) {
+  const values = input.slice();
+  const steps = [];
+  let compares = 0, moves = 0;
+  const done = new Set();
+  const push = (marks, line, msg, extra = {}) => {
+    const fullMarks = {};
+    done.forEach((index) => { fullMarks[index] = 'is-done'; });
+    Object.assign(fullMarks, marks);
+    steps.push({ state: Object.assign({ values: values.slice(), marks: fullMarks, compares, moves }, snap(extra)), line, msg });
+  };
+  const swap = (first, second) => { [values[first], values[second]] = [values[second], values[first]]; moves += 1; };
+  push({}, 0, `<b>${NAMES[algorithm]}</b>을 시작한다. 원소 ${values.length}개`);
+
+  if (algorithm === 'selection') {
+    for (let front = 0; front < values.length - 1; front++) {
+      let minIndex = front;
+      push({ [front]: 'is-current' }, [1, 2], `${front}번 자리에 올 최솟값을 찾는다. 일단 values[${front}] = ${values[front]}을 최솟값으로 둔다.`, { pointers: { front, min: minIndex } });
+      for (let scan = front + 1; scan < values.length; scan++) {
+        compares += 1;
+        push({ [minIndex]: 'is-current', [scan]: 'is-compare' }, [3, 4], `values[${scan}] = ${values[scan]} 과 현재 최솟값 ${values[minIndex]} 비교`, { pointers: { front, min: minIndex, scan } });
+        if (values[scan] < values[minIndex]) {
+          minIndex = scan;
+          push({ [minIndex]: 'is-current' }, 5, `더 작으므로 최솟값 위치를 ${scan}으로 바꾼다.`, { pointers: { front, min: minIndex } });
+        }
+      }
+      push({ [front]: 'is-swap', [minIndex]: 'is-swap' }, [6, 7], `최솟값 ${values[minIndex]}을 ${front}번 자리로 교환한다.`, { pointers: { front, min: minIndex } });
+      if (minIndex !== front) swap(front, minIndex);
+      done.add(front);
+      push({}, 1, `${front}번 자리 확정.`);
+    }
+    done.add(values.length - 1);
+  } else if (algorithm === 'insertion') {
+    done.add(0);
+    for (let current = 1; current < values.length; current++) {
+      let position = current;
+      push({ [position]: 'is-current' }, [1, 2], `values[${current}] = ${values[current]}을 왼쪽의 정렬된 부분에 끼워 넣는다.`, { pointers: { current } });
+      while (position > 0) {
+        compares += 1;
+        push({ [position]: 'is-current', [position - 1]: 'is-compare' }, [3, 4], `${values[position - 1]} > ${values[position]} 인가?`, { pointers: { position } });
+        if (values[position - 1] > values[position]) {
+          swap(position - 1, position);
+          position -= 1;
+          push({ [position]: 'is-swap', [position + 1]: 'is-swap' }, [5, 6], '더 크므로 교환하고 한 칸 왼쪽으로 이동한다.', { pointers: { position } });
+        } else {
+          push({ [position]: 'is-current' }, [3, 4], '크지 않으므로 여기서 멈춘다. (이 멈춤 덕분에 최선의 경우 O(N))', { pointers: { position } });
+          break;
+        }
+      }
+      for (let index = 0; index <= current; index++) done.add(index);
+    }
+  } else if (algorithm === 'shell') {
+    let gap = 1;
+    while (gap < Math.floor(values.length / 3)) gap = 3 * gap + 1;
+    push({}, [1, 2], `시작 간격 gap = ${gap}`);
+    while (gap >= 1) {
+      push({}, 3, `gap = ${gap} 으로 ${gap}-정렬을 한다. ${gap}칸씩 떨어진 원소끼리 삽입 정렬.`);
+      for (let current = gap; current < values.length; current++) {
+        let position = current;
+        while (position >= gap) {
+          compares += 1;
+          push({ [position]: 'is-current', [position - gap]: 'is-compare' }, [6, 7], `values[${position}] = ${values[position]} < values[${position - gap}] = ${values[position - gap]} 인가? (gap ${gap})`, { pointers: { position, 'pos-gap': position - gap } });
+          if (values[position] < values[position - gap]) {
+            swap(position, position - gap);
+            push({ [position]: 'is-swap', [position - gap]: 'is-swap' }, 8, '작으므로 교환한다.');
+            position -= gap;
+          } else break;
+        }
+      }
+      gap = Math.floor(gap / 3);
+      push({}, 10, gap >= 1 ? `간격을 줄인다: gap = ${gap}` : '간격 1 정렬이 끝났다.');
+    }
+    values.forEach((_, index) => done.add(index));
+  } else if (algorithm === 'heap') {
+    const count = values.length;
+    const downheap = (index, size, phase) => {
+      while (2 * index + 1 < size) {
+        let child = 2 * index + 1;
+        if (child + 1 < size) {
+          compares += 1;
+          if (values[child + 1] > values[child]) child += 1;
+        }
+        compares += 1;
+        push({ [index]: 'is-current', [child]: 'is-compare' }, [8, 9, 10], `${phase}: 부모 ${values[index]} 와 더 큰 자식 ${values[child]} 비교`, { range: [0, size - 1], rangeLabel: '힙 영역' });
+        if (values[index] >= values[child]) break;
+        swap(index, child);
+        push({ [index]: 'is-swap', [child]: 'is-swap' }, 11, '자식이 더 크므로 교환하고 내려간다.', { range: [0, size - 1], rangeLabel: '힙 영역' });
+        index = child;
+      }
+    };
+    for (let index = Math.floor(count / 2) - 1; index >= 0; index--) downheap(index, count, '힙 만들기');
+    push({}, 2, '최대 힙 완성. 맨 앞(0번)이 최댓값이다.', { range: [0, count - 1], rangeLabel: '힙 영역' });
+    for (let last = count - 1; last > 0; last--) {
+      push({ [0]: 'is-swap', [last]: 'is-swap' }, 4, `최댓값 ${values[0]} 을 ${last}번 자리로 보낸다.`, { range: [0, last], rangeLabel: '힙 영역' });
+      swap(0, last);
+      done.add(last);
+      downheap(0, last, '힙 복구');
+    }
+    done.add(0);
+  } else if (algorithm === 'merge') {
+    const buffer = values.slice();
+    const merge = (low, mid, high) => {
+      let left = low, right = mid + 1;
+      const merged = [];
+      while (left <= mid && right <= high) {
+        compares += 1;
+        push({ [left]: 'is-compare', [right]: 'is-compare' }, [7, 8, 9], `왼쪽 ${values[left]} 과 오른쪽 ${values[right]} 비교: 작은 것을 먼저 꺼낸다.`, { range: [low, high], rangeLabel: `합병 [${low}..${high}]`, pointers: { L: left, R: right } });
+        if (values[left] <= values[right]) merged.push(values[left++]);
+        else merged.push(values[right++]);
+      }
+      while (left <= mid) merged.push(values[left++]);
+      while (right <= high) merged.push(values[right++]);
+      merged.forEach((value, offset) => { values[low + offset] = value; buffer[low + offset] = value; moves += 1; });
+      const marks = {};
+      for (let index = low; index <= high; index++) marks[index] = 'is-swap';
+      push(marks, 10, `[${low}..${high}] 구간 합병 완료.`, { range: [low, high], rangeLabel: `합병 [${low}..${high}]` });
+    };
+    const sort = (low, high) => {
+      if (high <= low) return;
+      const mid = Math.floor((low + high) / 2);
+      push({}, [2, 3], `[${low}..${high}] 를 [${low}..${mid}] 와 [${mid + 1}..${high}] 로 나눈다.`, { range: [low, high], rangeLabel: `분할 [${low}..${high}]` });
+      sort(low, mid);
+      sort(mid + 1, high);
+      merge(low, mid, high);
+    };
+    sort(0, values.length - 1);
+    values.forEach((_, index) => done.add(index));
+  } else if (algorithm === 'quick') {
+    const partition = (pivot, high) => {
+      let left = pivot + 1, right = high;
+      push({ [pivot]: 'is-pivot' }, [6, 7], `피벗 = values[${pivot}] = ${values[pivot]}`, { range: [pivot, high], rangeLabel: `분할 [${pivot}..${high}]`, pointers: { P: pivot, L: left, R: right } });
+      while (true) {
+        while (left < high && values[left] < values[pivot]) {
+          compares += 1;
+          push({ [pivot]: 'is-pivot', [left]: 'is-compare' }, 9, `${values[left]} < 피벗 ${values[pivot]} 이므로 left 를 오른쪽으로.`, { range: [pivot, high], pointers: { P: pivot, L: left, R: right } });
+          left += 1;
+        }
+        compares += 1;
+        while (right > pivot && values[right] > values[pivot]) {
+          compares += 1;
+          push({ [pivot]: 'is-pivot', [right]: 'is-compare' }, 10, `${values[right]} > 피벗 ${values[pivot]} 이므로 right 를 왼쪽으로.`, { range: [pivot, high], pointers: { P: pivot, L: left, R: right } });
+          right -= 1;
+        }
+        if (right <= left) {
+          push({ [pivot]: 'is-pivot' }, 11, 'left 와 right 가 엇갈렸으므로 멈춘다.', { range: [pivot, high], pointers: { P: pivot, L: left, R: right } });
+          break;
+        }
+        push({ [pivot]: 'is-pivot', [left]: 'is-swap', [right]: 'is-swap' }, 12, `${values[left]} 과 ${values[right]} 교환`, { range: [pivot, high], pointers: { P: pivot, L: left, R: right } });
+        swap(left, right);
+        left += 1; right -= 1;
+      }
+      swap(pivot, right);
+      done.add(right);
+      push({ [right]: 'is-done' }, [13, 14], `피벗을 ${right}번 자리로 보낸다. 피벗의 위치가 확정되었다.`, { range: [pivot, high] });
+      return right;
+    };
+    const sort = (low, high) => {
+      if (low < high) {
+        const pivot = partition(low, high);
+        sort(low, pivot - 1);
+        sort(pivot + 1, high);
+      } else if (low === high) done.add(low);
+    };
+    sort(0, values.length - 1);
+  } else if (algorithm === 'radix') {
+    if (values.some((value) => value < 0)) {
+      return [{ state: { values }, line: 0, msg: '기수 정렬은 0 이상의 정수만 입력할 수 있다.' }];
+    }
+    const maxValue = Math.max(...values);
+    for (let place = 1; place <= maxValue; place *= 10) {
+      const buckets = Array.from({ length: 10 }, () => []);
+      values.forEach((value, index) => {
+        const digit = Math.floor(value / place) % 10;
+        buckets[digit].push(value);
+        moves += 1;
+        push({ [index]: 'is-current' }, [3, 4], `${value} 의 ${place}의 자리 숫자는 ${digit} -> 버킷 ${digit}`, { buckets, activeBucket: digit });
+      });
+      const merged = buckets.flat();
+      merged.forEach((value, index) => { values[index] = value; });
+      push({}, 5, `${place}의 자리 기준으로 모았다. 버킷 0부터 차례로 꺼내므로 같은 숫자끼리는 순서가 유지된다(안정).`, { buckets });
+    }
+    values.forEach((_, index) => done.add(index));
+  }
+  push({}, -1, `정렬 완료. 비교 ${compares}번, 교환/이동 ${moves}번.`);
+  return steps;
+}
+
+function run() {
+  let values = parseInts(document.getElementById('input').value, 40);
+  if (!values.length) values = randomInts(12, 5, 99);
+  player.setCode(CODE[algorithm]);
+  document.getElementById('note').textContent = NOTES[algorithm];
+  player.load(buildSteps(values));
+}
+
+const tabs = document.getElementById('tabs');
+Object.entries(NAMES).forEach(([key, name]) => {
+  const button = document.createElement('button');
+  button.textContent = name;
+  button.addEventListener('click', () => {
+    algorithm = key;
+    [...tabs.children].forEach((tab) => tab.classList.toggle('on', tab === button));
+    run();
+  });
+  if (key === algorithm) button.classList.add('on');
+  tabs.appendChild(button);
+});
+document.getElementById('run').addEventListener('click', run);
+document.getElementById('random').addEventListener('click', () => { document.getElementById('input').value = randomInts(14, 1, 99).join(', '); run(); });
+document.getElementById('sorted').addEventListener('click', () => { document.getElementById('input').value = Array.from({ length: 12 }, (_, i) => (i + 1) * 7).join(', '); run(); });
+document.getElementById('reversed').addEventListener('click', () => { document.getElementById('input').value = Array.from({ length: 12 }, (_, i) => (12 - i) * 7).join(', '); run(); });
+run();
+</script>
+</body>
+</html>

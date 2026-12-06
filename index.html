@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>파이썬으로 배우는 자료구조와 알고리즘 이야기</title>
+<meta name="description" content="고등학생과 대학생을 위한 파이썬 자료구조와 알고리즘 학습서. 본문, 단계별 시각화, Colab 자동 채점 실습.">
+<link rel="stylesheet" href="visualizer/assets/viz.css">
+<style>
+  .home-hero { background: linear-gradient(120deg, #312e81 0%, #4f46e5 40%, #7c3aed 70%, #db2777 100%); }
+  .home-hero h1 { font-size: 38px; }
+  .home-hero .cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  .home-hero .cta a { text-decoration: none; font-weight: 800; padding: 11px 20px; border-radius: 12px; background: #fff; color: #4338ca; box-shadow: 0 8px 20px rgba(0,0,0,.18); }
+  .home-hero .cta a.ghost { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.4); box-shadow: none; }
+  .home-hero .cta a:hover { transform: translateY(-2px); }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin-top: -10px; }
+  .stats div { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; box-shadow: var(--shadow); }
+  .stats b { display: block; font-size: 28px; font-weight: 800; background: linear-gradient(120deg,#4f46e5,#db2777); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .stats span { color: var(--muted); font-size: 14px; }
+  @media (max-width: 860px) { .stats { grid-template-columns: repeat(2, minmax(0,1fr)); } .home-hero h1 { font-size: 28px; } }
+  .parts { display: grid; gap: 14px; }
+  .part { display: flex; gap: 18px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; box-shadow: var(--shadow); border-left: 6px solid var(--c); }
+  .part .num { flex: none; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 24px; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--c), var(--c2)); }
+  .part .info { flex: 1; min-width: 0; }
+  .part .tag { font-size: 12px; font-weight: 800; letter-spacing: .06em; color: var(--c); }
+  .part h3 { margin: 2px 0 2px; font-size: 20px; }
+  .part p { margin: 0 0 12px; color: var(--muted); font-size: 14.5px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn { text-decoration: none; font-size: 13.5px; font-weight: 700; padding: 7px 13px; border-radius: 10px; border: 1px solid var(--line-strong); color: var(--ink); background: #fff; transition: all .15s; }
+  .btn:hover { border-color: var(--c); color: var(--c); }
+  .btn.main { background: linear-gradient(120deg, var(--c), var(--c2)); color: #fff; border-color: transparent; }
+  .btn.main:hover { color: #fff; filter: brightness(1.08); }
+  .btn.viz { background: color-mix(in srgb, var(--c) 10%, white); border-color: color-mix(in srgb, var(--c) 35%, white); color: var(--c); }
+  .extra { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+  .extra a { display: block; text-decoration: none; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; box-shadow: var(--shadow); transition: transform .15s; }
+  .extra a:hover { transform: translateY(-3px); }
+  .extra h3 { margin: 0 0 4px; font-size: 16px; }
+  .extra p { margin: 0; font-size: 14px; color: var(--muted); }
+  @media (max-width: 860px) { .extra { grid-template-columns: 1fr; } .part { flex-direction: column; } }
+</style>
+</head>
+<body>
+<header class="top home-hero">
+  <div class="bar">
+    <span class="brand">김동균 지음</span>
+    <nav aria-label="바로 가기">
+      <a href="visualizer/index.html">시각화 실습실</a>
+      <a href="https://github.com/nabilera1/DSA-in-Python">GitHub 저장소</a>
+    </nav>
+  </div>
+  <div class="hero">
+    <span class="chip">고등학생 중심 + 대학생 심화</span>
+    <h1>파이썬으로 배우는<br>자료구조와 알고리즘 이야기</h1>
+    <p class="lead">연결 리스트에서 그래프까지, 눈으로 보고 손으로 짜고 바로 채점하며 배웁니다. 정보올림피아드(KOI), 대학 프로그래밍 대회, 코딩 테스트에 자주 나오는 주제를 함께 다룹니다.</p>
+    <div class="cta">
+      <a href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/00-preface.md">처음부터 읽기</a>
+      <a class="ghost" href="visualizer/index.html">시각화로 먼저 보기</a>
+      <a class="ghost" href="https://github.com/nabilera1/DSA-in-Python/archive/refs/heads/main.zip">전체 자료 내려받기</a>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="stats">
+    <div><b>8</b><span>단원, 22차시</span></div>
+    <div><b>45</b><span>자동 채점 코딩 문제</span></div>
+    <div><b>9</b><span>단계별 시각화 화면</span></div>
+    <div><b>45</b><span>주석 단 파이썬 코드</span></div>
+  </div>
+
+  <h2 class="section-title">공부하는 순서 <small>각 단원에서 왼쪽 버튼부터 차례로</small></h2>
+  <div class="start">
+    <div class="step"><b>1</b><h3>본문 읽기</h3><p>개념과 예제 코드를 읽고, 차시 끝의 확인 퀴즈를 풉니다.</p></div>
+    <div class="step"><b>2</b><h3>시각화로 확인하기</h3><p>코드가 한 줄씩 실행될 때 데이터가 어떻게 움직이는지 그림으로 봅니다.</p></div>
+    <div class="step"><b>3</b><h3>Colab에서 풀고 채점받기</h3><p>구글 계정만 있으면 설치 없이 문제를 풀고 바로 점수를 확인합니다.</p></div>
+  </div>
+
+  <h2 class="section-title">단원 고르기</h2>
+  <div class="parts">
+    <article class="part" style="--c:#4f46e5;--c2:#7c3aed">
+      <div class="num">1</div>
+      <div class="info">
+        <span class="tag">PART 1</span>
+        <h3>자료구조를 배우기 위한 준비</h3>
+        <p>클래스, 리스트, 시간 복잡도, 순환(재귀)</p>
+        <div class="btns">
+          <a class="btn main" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/02-part01-basics.md">본문 읽기</a>
+          <a class="btn viz" href="visualizer/recursion.html">시각화: 순환</a>
+          <a class="btn" href="https://colab.research.google.com/github/nabilera1/DSA-in-Python/blob/main/notebooks/part01_basics_practice.ipynb">Colab 실습 (자동 채점)</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/02-1-part01-worksheet.md">활동지</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/02-2-part01-exam.md">예상 문제</a>
+        </div>
+      </div>
+    </article>
+    <article class="part" style="--c:#0284c7;--c2:#0891b2">
+      <div class="num">2</div>
+      <div class="info">
+        <span class="tag">PART 2</span>
+        <h3>연결 리스트</h3>
+        <p>단순, 이중, 원형 연결 리스트와 요세푸스 문제</p>
+        <div class="btns">
+          <a class="btn main" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/03-part02-linked-list.md">본문 읽기</a>
+          <a class="btn viz" href="visualizer/linked-list.html">시각화: 연결 리스트</a>
+          <a class="btn" href="https://colab.research.google.com/github/nabilera1/DSA-in-Python/blob/main/notebooks/part02_linked_list_practice.ipynb">Colab 실습 (자동 채점)</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/03-1-part02-worksheet.md">활동지</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/03-2-part02-exam.md">예상 문제</a>
+        </div>
+      </div>
+    </article>
+    <article class="part" style="--c:#0d9488;--c2:#059669">
+      <div class="num">3</div>
+      <div class="info">
+        <span class="tag">PART 3</span>
+        <h3>스택과 큐</h3>
+        <p>스택, 큐, 덱과 괄호 검사, 후위 표기식</p>
+        <div class="btns">
+          <a class="btn main" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/04-part03-stack-queue.md">본문 읽기</a>
+          <a class="btn viz" href="visualizer/stack-queue.html">시각화: 스택과 큐</a>
+          <a class="btn" href="https://colab.research.google.com/github/nabilera1/DSA-in-Python/blob/main/notebooks/part03_stack_queue_practice.ipynb">Colab 실습 (자동 채점)</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/04-1-part03-worksheet.md">활동지</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/04-2-part03-exam.md">예상 문제</a>
+        </div>
+      </div>
+    </article>
+    <article class="part" style="--c:#16a34a;--c2:#0d9488">
+      <div class="num">4</div>
+      <div class="info">
+        <span class="tag">PART 4</span>
+        <h3>트리와 힙</h3>
+        <p>이진 트리 순회, 이진 힙, 우선순위 큐</p>
+        <div class="btns">
+          <a class="btn main" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/05-part04-tree.md">본문 읽기</a>
+          <a class="btn viz" href="visualizer/tree.html">시각화: 트리 순회</a><a class="btn viz" href="visualizer/heap.html">시각화: 힙</a>
+          <a class="btn" href="https://colab.research.google.com/github/nabilera1/DSA-in-Python/blob/main/notebooks/part04_tree_practice.ipynb">Colab 실습 (자동 채점)</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/05-1-part04-worksheet.md">활동지</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/05-2-part04-exam.md">예상 문제</a>
+        </div>
+      </div>
+    </article>
+    <article class="part" style="--c:#ea580c;--c2:#db2777">
+      <div class="num">5</div>
+      <div class="info">
+        <span class="tag">PART 5</span>
+        <h3>탐색 트리</h3>
+        <p>이진 탐색, 이진 탐색 트리, AVL 트리</p>
+        <div class="btns">
+          <a class="btn main" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/06-part05-search-tree.md">본문 읽기</a>
+          <a class="btn viz" href="visualizer/bst-avl.html">시각화: BST와 AVL</a>
+          <a class="btn" href="https://colab.research.google.com/github/nabilera1/DSA-in-Python/blob/main/notebooks/part05_search_tree_practice.ipynb">Colab 실습 (자동 채점)</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/06-1-part05-worksheet.md">활동지</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/06-2-part05-exam.md">예상 문제</a>
+        </div>
+      </div>
+    </article>
+    <article class="part" style="--c:#db2777;--c2:#9333ea">
+      <div class="num">6</div>
+      <div class="info">
+        <span class="tag">PART 6</span>
+        <h3>해시 테이블</h3>
+        <p>해시 함수, 개방 주소 방식, 체이닝</p>
+        <div class="btns">
+          <a class="btn main" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/07-part06-hash.md">본문 읽기</a>
+          <a class="btn viz" href="visualizer/hashing.html">시각화: 해시</a>
+          <a class="btn" href="https://colab.research.google.com/github/nabilera1/DSA-in-Python/blob/main/notebooks/part06_hash_practice.ipynb">Colab 실습 (자동 채점)</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/07-1-part06-worksheet.md">활동지</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/07-2-part06-exam.md">예상 문제</a>
+        </div>
+      </div>
+    </article>
+    <article class="part" style="--c:#7c3aed;--c2:#4f46e5">
+      <div class="num">7</div>
+      <div class="info">
+        <span class="tag">PART 7</span>
+        <h3>정렬</h3>
+        <p>선택, 삽입, 쉘, 힙, 합병, 퀵, 기수 정렬</p>
+        <div class="btns">
+          <a class="btn main" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/08-part07-sort.md">본문 읽기</a>
+          <a class="btn viz" href="visualizer/sorting.html">시각화: 정렬</a>
+          <a class="btn" href="https://colab.research.google.com/github/nabilera1/DSA-in-Python/blob/main/notebooks/part07_sort_practice.ipynb">Colab 실습 (자동 채점)</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/08-1-part07-worksheet.md">활동지</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/08-2-part07-exam.md">예상 문제</a>
+        </div>
+      </div>
+    </article>
+    <article class="part" style="--c:#dc2626;--c2:#ea580c">
+      <div class="num">8</div>
+      <div class="info">
+        <span class="tag">PART 8</span>
+        <h3>그래프</h3>
+        <p>DFS, BFS, 위상 정렬, 최소 신장 트리, 최단 경로</p>
+        <div class="btns">
+          <a class="btn main" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/09-part08-graph.md">본문 읽기</a>
+          <a class="btn viz" href="visualizer/graph.html">시각화: 그래프</a>
+          <a class="btn" href="https://colab.research.google.com/github/nabilera1/DSA-in-Python/blob/main/notebooks/part08_graph_practice.ipynb">Colab 실습 (자동 채점)</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/09-1-part08-worksheet.md">활동지</a>
+          <a class="btn" href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/09-2-part08-exam.md">예상 문제</a>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <h2 class="section-title">더 보기</h2>
+  <div class="extra">
+    <a href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/01-guide.md"><h3>이 책의 구성과 사용법</h3><p>22차시 수업 계획, Colab 채점 방법, 자료 위치 안내</p></a>
+    <a href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/10-contest.md"><h3>대회와 코딩 테스트 준비</h3><p>KOI, 대학 대회, 기업 코딩 테스트 준비 방법과 문제 목록</p></a>
+    <a href="https://github.com/nabilera1/DSA-in-Python/blob/main/pages/11-teacher.md"><h3>교사용 자료</h3><p>평가 계획, 루브릭, 수업 운영 팁</p></a>
+  </div>
+</main>
+<footer>파이썬으로 배우는 자료구조와 알고리즘 이야기 &middot; 김동균</footer>
+</body>
+</html>
